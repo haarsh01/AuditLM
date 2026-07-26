@@ -1,0 +1,52 @@
+# Environments
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.Python
+
+# Type/lint/test caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# uv
+uv.lock.tmp
+
+# Node / frontend (Phase 6+)
+node_modules/
+.next/
+.turbo/
+pnpm-lock.yaml.tmp
+
+# Docker / local infra artifacts
+.minio/
+*.pid
+
+# Evidence / run artifacts (never commit generated evaluation output)
+.auditlm/
+artifacts/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Secrets
+*.pem
+*.key
+credentials.json
