@@ -1,0 +1,11 @@
+{
+  "name": "demo-support-bot",
+  "dataset_path": "evals/golden/sample_qa.jsonl",
+  "target_ref": "examples.demo_target:answer",
+  "target_type": "callable",
+  "evaluators": [
+    {"id": "exact_match", "config": {"field": "answer"}}
+  ],
+  "project_id": "demo",
+  "timeout_seconds": 10.0
+}
