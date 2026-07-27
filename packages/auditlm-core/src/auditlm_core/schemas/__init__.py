@@ -48,6 +48,16 @@ from auditlm_core.schemas.ids import (
     TargetId,
     TraceId,
 )
+from auditlm_core.schemas.judge import (
+    JudgeCallResult,
+    JudgeReliabilityCertificate,
+    PanelMember,
+    PanelSpec,
+    RubricCriterion,
+    RubricSpec,
+)
+from auditlm_core.schemas.provider import ModelProvider, ModelRequest, ModelResponse, TokenUsage
+from auditlm_core.schemas.rag import ClaimAttribution, ClaimVerdict
 from auditlm_core.schemas.result import EvaluationResult, EvaluatorMetadata
 from auditlm_core.schemas.trace import Span, Trace
 
@@ -99,4 +109,16 @@ __all__ = [
     "RunContext",
     "TargetAdapter",
     "TargetResult",
+    "JudgeCallResult",
+    "JudgeReliabilityCertificate",
+    "PanelMember",
+    "PanelSpec",
+    "RubricCriterion",
+    "RubricSpec",
+    "ModelProvider",
+    "ModelRequest",
+    "ModelResponse",
+    "TokenUsage",
+    "ClaimAttribution",
+    "ClaimVerdict",
 ]

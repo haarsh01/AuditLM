@@ -41,3 +41,8 @@ jobs:
           uv run auditlm doctor
           uv run auditlm dataset validate evals/golden/sample_qa.jsonl
           uv run auditlm run examples/local_suite.json --output-dir /tmp/auditlm-ci-run
+          uv run auditlm run examples/judge_suite.json --output-dir /tmp/auditlm-ci-judge-run || test $? -eq 2
+          uv run auditlm judge calibrate --gold evals/calibration/gold_qa.jsonl --provider fake --output-dir /tmp/auditlm-ci-judge-cal || test $? -eq 2
+          uv run auditlm run examples/jury_suite.json --output-dir /tmp/auditlm-ci-jury-run || test $? -eq 2
+          uv run auditlm judge calibrate --panel examples/panel_two_family.json --gold evals/calibration/gold_qa.jsonl --output-dir /tmp/auditlm-ci-jury-cal || test $? -eq 2
+          uv run auditlm run examples/rag_suite.json --output-dir /tmp/auditlm-ci-rag-run || test $? -eq 3

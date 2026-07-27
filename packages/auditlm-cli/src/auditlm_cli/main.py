@@ -1,25 +1,27 @@
 """AuditLM Typer CLI (blueprint §19).
 
 ``--version``, ``doctor``, and ``dataset validate`` are Phase 0. ``run`` is the Phase 1 local
-evaluation runner — it executes a suite end to end and exits with the gate's PASS/WARN/BLOCK exit
-code. Never prints full dataset or case payloads — only counts, ids, and error locations
-(ADR 0006).
+evaluation runner. ``judge calibrate`` is Phase 2: it validates a model judge against a
+human-labeled gold set and produces a Reliability Certificate. Never prints full dataset, case, or
+judge-prompt payloads — only counts, ids, scores, and error locations (ADR 0006, ADR 0008).
 """
 
 from __future__ import annotations
 
+import json
 import platform
 import sys
 from datetime import UTC, datetime
 from importlib import metadata as importlib_metadata
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
 from auditlm_cli.exit_codes import ExitCode
 from auditlm_core.datasets.loader import DatasetLoadError, validate_file
 from auditlm_core.policy.gate import evaluate_gate
+from auditlm_core.providers.errors import ProviderError
 from auditlm_core.runner.config import SuiteConfigError, load_suite_config, resolve_target_fn
 from auditlm_core.runner.local import run_suite
 from auditlm_core.runner.manifest import hash_bytes
@@ -27,9 +29,18 @@ from auditlm_core.schemas.entities import Policy
 from auditlm_core.schemas.enums import Decision
 from auditlm_core.schemas.execution import TargetAdapter
 from auditlm_core.schemas.ids import PolicyId, ProjectId
+from auditlm_core.schemas.judge import JudgeReliabilityCertificate, PanelSpec, RubricSpec
 from auditlm_core.targets.callable_target import CallableTarget
 from auditlm_core.targets.http_target import HTTPTarget
-from auditlm_evaluators.registry import UnknownEvaluatorError, get_evaluator
+from auditlm_evaluators.judge import (
+    JuryJudge,
+    RubricJudge,
+    build_untrusted_finding,
+    calibrate_judge,
+    calibrate_jury,
+    load_gold_set,
+)
+from auditlm_evaluators.registry import UnknownEvaluatorError, build_provider, get_evaluator
 from auditlm_reporting.json_report import write_json_report
 from auditlm_reporting.terminal import render_terminal_summary
 
@@ -39,6 +50,25 @@ _EXIT_CODE_BY_DECISION = {
     Decision.BLOCK: ExitCode.BLOCK,
 }
 
+_JUDGE_EVALUATOR_IDS = frozenset({"rubric_judge", "jury", "rag_claims"})
+
+
+def _judge_scoped_config(
+    evaluator_id: str, config: dict[str, Any] | None, run_output_dir: Path
+) -> dict[str, Any] | None:
+    """Default judge cache/human-queue paths under the run's own output dir.
+
+    So concurrent or back-to-back runs never share cache/queue files unless a suite config
+    explicitly overrides ``cache_path``/``human_queue_path`` itself.
+    """
+    if evaluator_id not in _JUDGE_EVALUATOR_IDS:
+        return config
+    scoped = dict(config or {})
+    scoped.setdefault("cache_path", str(run_output_dir / "judge_cache.json"))
+    scoped.setdefault("human_queue_path", str(run_output_dir / "human_queue.jsonl"))
+    return scoped
+
+
 app = typer.Typer(
     name="auditlm",
     help="Evidence-first evaluation and release-gating CLI for LLM, RAG, and agent applications.",
@@ -47,6 +77,9 @@ app = typer.Typer(
 
 dataset_app = typer.Typer(help="Inspect and validate evaluation datasets.")
 app.add_typer(dataset_app, name="dataset")
+
+judge_app = typer.Typer(help="Model-judge calibration and reliability tooling (Phase 2).")
+app.add_typer(judge_app, name="judge")
 
 REQUIRED_PACKAGES = ("pydantic", "typer", "orjson", "auditlm-core")
 MINIMUM_PYTHON = (3, 12)
@@ -170,13 +203,16 @@ def run(
         typer.echo(f"error: {exc}")
         raise typer.Exit(code=int(ExitCode.ERROR)) from exc
 
+    run_output_dir = Path(output_dir) / suite_config.name
     try:
-        evaluators = [get_evaluator(e.id, e.config) for e in suite_config.evaluators]
+        evaluators = [
+            get_evaluator(e.id, _judge_scoped_config(e.id, e.config, run_output_dir))
+            for e in suite_config.evaluators
+        ]
     except UnknownEvaluatorError as exc:
         typer.echo(f"error: {exc}")
         raise typer.Exit(code=int(ExitCode.ERROR)) from exc
 
-    run_output_dir = Path(output_dir) / suite_config.name
     eval_run = run_suite(
         suite_config,
         target,
@@ -203,6 +239,178 @@ def run(
     typer.echo(f"\nreport: {resolved_report_path}")
 
     raise typer.Exit(code=int(_EXIT_CODE_BY_DECISION[gate.decision]))
+
+
+def _print_certificate_summary(certificate: JudgeReliabilityCertificate) -> None:
+    typer.echo(f"gold set size: {certificate.gold_set_size}")
+    typer.echo(
+        f"Cohen's kappa: {certificate.cohens_kappa:.3f}  raw agreement: "
+        f"{certificate.raw_agreement:.3f}  threshold: {certificate.kappa_threshold:.3f}"
+    )
+    if certificate.effective_independent_judges is not None:
+        typer.echo(f"effective independent judges: {certificate.effective_independent_judges:.2f}")
+    if certificate.members:
+        for member in certificate.members:
+            typer.echo(
+                f"  member {member.get('member_id')} ({member.get('model')}): "
+                f"kappa={member.get('cohens_kappa', 0.0):.3f}"
+            )
+    else:
+        scan = certificate.bias_scan
+        typer.echo(
+            f"bias scan: position_swap_delta={scan.get('position_swap_delta', 0.0):.3f} "
+            f"verbosity_correlation={scan.get('verbosity_correlation', 0.0):.3f} "
+            f"self_preference={scan.get('self_preference_flag', False)}"
+        )
+    certificate_uri = certificate.artifact_ref.uri if certificate.artifact_ref else "(not written)"
+    typer.echo(f"certificate: {certificate_uri}")
+
+
+def _exit_for_certificate(certificate: JudgeReliabilityCertificate) -> None:
+    if certificate.is_trusted:
+        typer.echo("judge calibrate: TRUSTED")
+        raise typer.Exit(code=int(ExitCode.PASS))
+    finding = build_untrusted_finding(certificate)
+    if finding is not None:
+        typer.echo(f"finding: [{finding.severity.value}] {finding.title} — {finding.description}")
+    typer.echo("judge calibrate: UNTRUSTED")
+    raise typer.Exit(code=int(ExitCode.WARN))
+
+
+@judge_app.command("calibrate")
+def judge_calibrate(
+    gold: Annotated[Path, typer.Option("--gold", help="Path to a calibration gold set (JSONL).")],
+    rubric_path: Annotated[
+        Path,
+        typer.Option("--rubric", help="Path to a RubricSpec JSON file."),
+    ] = Path("examples/rubric_support_quality.json"),
+    panel_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--panel",
+            help="Path to a PanelSpec JSON file. When set, calibrates a multi-model jury "
+            "instead of a single judge.",
+        ),
+    ] = None,
+    provider: Annotated[
+        str,
+        typer.Option("--provider", help="Judge provider: 'anthropic' or 'fake' (offline)."),
+    ] = "anthropic",
+    model: Annotated[str, typer.Option("--model", help="Model name passed to the provider.")] = (
+        "claude-sonnet-5"
+    ),
+    kappa_threshold: Annotated[
+        float, typer.Option("--kappa-threshold", help="Minimum Cohen's kappa to be trusted.")
+    ] = 0.6,
+    samples: Annotated[
+        int, typer.Option("--samples", help="Self-consistency order-swap samples per case.")
+    ] = 3,
+    member_samples: Annotated[
+        int,
+        typer.Option(
+            "--member-samples", help="Self-consistency samples per panel member (jury mode)."
+        ),
+    ] = 1,
+    output_dir: Annotated[
+        Path, typer.Option("--output-dir", help="Directory for the certificate and caches.")
+    ] = Path(".auditlm/judge_calibration"),
+    target_model_family: Annotated[
+        str | None,
+        typer.Option(
+            "--target-model-family",
+            help="Model family under test, checked against the judge's own family.",
+        ),
+    ] = None,
+) -> None:
+    """Calibrate a judge (or, with --panel, a jury) against a gold set; print a kappa summary."""
+    try:
+        rubric = RubricSpec.model_validate(json.loads(rubric_path.read_text()))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"error: could not load rubric {rubric_path}: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        gold_set = load_gold_set(gold)
+    except (OSError, KeyError, ValueError) as exc:
+        typer.echo(f"error: could not load gold set {gold}: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    if panel_path is not None:
+        try:
+            panel = PanelSpec.model_validate(json.loads(panel_path.read_text()))
+        except (OSError, ValueError) as exc:
+            typer.echo(f"error: could not load panel {panel_path}: {exc}")
+            raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+        try:
+            providers = {member.id: build_provider(member.provider) for member in panel.members}
+        except (UnknownEvaluatorError, ProviderError) as exc:
+            typer.echo(f"error: {exc}")
+            raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+        try:
+            jury = JuryJudge(
+                panel=panel,
+                rubric=rubric,
+                content_transmission_consent=True,
+                providers=providers,
+                target_model_family=target_model_family,
+                member_samples=member_samples,
+                cache_path=output_dir / "cache.json",
+                human_queue_path=output_dir / "human_queue.jsonl",
+            )
+        except ValueError as exc:
+            typer.echo(f"error: {exc}")
+            raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+        try:
+            jury_certificate = calibrate_jury(
+                jury, gold_set, kappa_threshold=kappa_threshold, output_dir=output_dir
+            )
+        except (ValueError, ProviderError) as exc:
+            typer.echo(f"error: jury calibration failed: {exc}")
+            raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+        typer.echo(
+            f"jury: {jury_certificate.judge_id}@{jury_certificate.judge_version}  "
+            f"members: {jury_certificate.model}"
+        )
+        _print_certificate_summary(jury_certificate)
+        _exit_for_certificate(jury_certificate)
+
+    try:
+        provider_instance = build_provider(provider)
+    except (UnknownEvaluatorError, ProviderError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    judge = RubricJudge(
+        provider=provider_instance,
+        rubric=rubric,
+        content_transmission_consent=True,
+        model=model,
+        samples=samples,
+        cache_path=output_dir / "cache.json",
+        human_queue_path=output_dir / "human_queue.jsonl",
+    )
+
+    try:
+        certificate = calibrate_judge(
+            judge,
+            gold_set,
+            kappa_threshold=kappa_threshold,
+            output_dir=output_dir,
+            target_model_family=target_model_family,
+        )
+    except (ValueError, ProviderError) as exc:
+        typer.echo(f"error: judge calibration failed: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    typer.echo(
+        f"judge: {certificate.judge_id}@{certificate.judge_version}  model: {certificate.model}"
+    )
+    _print_certificate_summary(certificate)
+    _exit_for_certificate(certificate)
 
 
 if __name__ == "__main__":

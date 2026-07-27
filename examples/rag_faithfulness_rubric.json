@@ -1,0 +1,13 @@
+{
+  "id": "rag_faithfulness",
+  "version": "1.0.0",
+  "name": "RAG claim-attribution faithfulness",
+  "pass_threshold": 0.7,
+  "criteria": [
+    {
+      "id": "faithfulness",
+      "description": "Every claim in the answer is entailed by the retrieved contexts and correctly cited; no fabricated or misattributed citations.",
+      "weight": 1.0
+    }
+  ]
+}

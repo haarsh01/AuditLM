@@ -10,6 +10,8 @@ dependencies = [
     "auditlm-cli",
     "auditlm-evaluators",
     "auditlm-reporting",
+    "auditlm-provider-anthropic",
+    "auditlm-provider-openai-compatible",
 ]
 
 [tool.uv]
@@ -20,6 +22,8 @@ auditlm-core = { workspace = true }
 auditlm-cli = { workspace = true }
 auditlm-evaluators = { workspace = true }
 auditlm-reporting = { workspace = true }
+auditlm-provider-anthropic = { workspace = true }
+auditlm-provider-openai-compatible = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -27,6 +31,8 @@ members = [
     "packages/auditlm-cli",
     "packages/auditlm-evaluators",
     "packages/auditlm-reporting",
+    "packages/auditlm-provider-anthropic",
+    "packages/auditlm-provider-openai-compatible",
 ]
 
 [dependency-groups]
@@ -46,6 +52,8 @@ src = [
     "packages/auditlm-cli/src",
     "packages/auditlm-evaluators/src",
     "packages/auditlm-reporting/src",
+    "packages/auditlm-provider-anthropic/src",
+    "packages/auditlm-provider-openai-compatible/src",
     "tests",
     "examples",
 ]
@@ -56,19 +64,28 @@ select = ["E", "F", "I", "UP", "B", "SIM", "N", "C4"]
 ignore = []
 
 [tool.ruff.lint.isort]
-known-first-party = ["auditlm_core", "auditlm_cli", "auditlm_evaluators", "auditlm_reporting"]
+known-first-party = [
+    "auditlm_core",
+    "auditlm_cli",
+    "auditlm_evaluators",
+    "auditlm_reporting",
+    "auditlm_provider_anthropic",
+    "auditlm_provider_openai_compatible",
+]
 
 [tool.ruff.format]
 quote-style = "double"
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src"
+mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src:packages/auditlm-provider-anthropic/src:packages/auditlm-provider-openai-compatible/src"
 files = [
     "packages/auditlm-core/src",
     "packages/auditlm-cli/src",
     "packages/auditlm-evaluators/src",
     "packages/auditlm-reporting/src",
+    "packages/auditlm-provider-anthropic/src",
+    "packages/auditlm-provider-openai-compatible/src",
     "tests",
     "examples",
 ]

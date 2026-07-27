@@ -1,0 +1,25 @@
+{
+  "name": "demo-rag-faithfulness",
+  "dataset_path": "evals/rag/sample_rag.jsonl",
+  "target_ref": "examples.rag_target:answer",
+  "target_type": "callable",
+  "evaluators": [
+    {
+      "id": "retrieval_metric",
+      "config": {
+        "metric": "context_recall",
+        "threshold": 0.5
+      }
+    },
+    {
+      "id": "rag_claims",
+      "config": {
+        "rubric_path": "examples/rag_faithfulness_rubric.json",
+        "provider": "fake",
+        "content_transmission_consent": true
+      }
+    }
+  ],
+  "project_id": "demo",
+  "timeout_seconds": 10.0
+}

@@ -18,6 +18,8 @@ from auditlm_core.schemas import (
     CaseExecution,
     CaseExecutionId,
     CaseId,
+    ClaimAttribution,
+    ClaimVerdict,
     Dataset,
     DatasetId,
     Decision,
@@ -349,6 +351,18 @@ def make_evaluation_result() -> EvaluationResult:
     )
 
 
+def make_claim_attribution() -> ClaimAttribution:
+    return ClaimAttribution(
+        claim_text="Support is available 9am-6pm Eastern Time.",
+        support="entailed",
+        supporting_span_ids=["ctx_0"],
+        cited_ids=["ctx_0"],
+        citation_correct=True,
+        correct_vs_gold=True,
+        verdict=ClaimVerdict.SUPPORTED_CITED,
+    )
+
+
 ALL_FACTORIES = [
     make_project,
     make_target,
@@ -370,4 +384,5 @@ ALL_FACTORIES = [
     make_artifact_ref,
     make_evaluator_metadata,
     make_evaluation_result,
+    make_claim_attribution,
 ]

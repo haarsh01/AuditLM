@@ -120,15 +120,15 @@ pytest + pytest-asyncio + Hypothesis, uv, Ruff, mypy/Pyright, orjson.
 |-------|-------------|:---:|--------|
 | 0 | Repo skeleton, schemas, ADRs, minimal CLI, CI | No | ☑ Complete — see `PROJECT_STATE.md` |
 | 1 | Local evaluation runner (first usable product) | No | ☑ Complete — see `PROJECT_STATE.md` |
-| 2 | Model-judge service (Anthropic, structured output, calibration) | No | ☐ |
-| 3 | RAG evaluation (retrieval, faithfulness, citations) | No | ☐ |
+| 2 | Model-judge service (Anthropic, structured output, calibration) | No | ☑ Complete — see `PROJECT_STATE.md` |
+| 3 | RAG evaluation (retrieval, faithfulness, citations) | No | ☑ Complete — see `PROJECT_STATE.md` |
 | 4 | Agent & tool evaluation (trajectories, tool auth) | No | ☐ |
 | 5 | Comparison & scientific gating (baseline, bootstrap) | No | ☐ |
 | **6** | **Service mode + dashboard (FastAPI + Postgres + Next.js)** | **YES** | ☐ |
 | 7 | Security & red-team expansion (OWASP catalog) | No | ☐ |
 | 8 | Production feedback loop (OTLP, drift, promotion) | No | ☐ |
 
-**Current phase: Phase 2.**
+**Current phase: Phase 4.**
 
 ---
 
