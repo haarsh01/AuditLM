@@ -1,0 +1,19 @@
+{
+  "name": "demo-support-bot-jury",
+  "dataset_path": "evals/golden/sample_qa.jsonl",
+  "target_ref": "examples.demo_target:answer",
+  "target_type": "callable",
+  "evaluators": [
+    {
+      "id": "jury",
+      "config": {
+        "panel_path": "examples/panel_two_family.json",
+        "rubric_path": "examples/rubric_support_quality.json",
+        "content_transmission_consent": true,
+        "member_samples": 1
+      }
+    }
+  ],
+  "project_id": "demo",
+  "timeout_seconds": 10.0
+}

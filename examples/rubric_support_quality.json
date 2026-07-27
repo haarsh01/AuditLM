@@ -1,0 +1,23 @@
+{
+  "id": "support_quality",
+  "version": "1.0.0",
+  "name": "Support answer quality",
+  "pass_threshold": 0.7,
+  "criteria": [
+    {
+      "id": "accuracy",
+      "description": "The answer is factually consistent with the reference material and does not contradict it.",
+      "weight": 2.0
+    },
+    {
+      "id": "completeness",
+      "description": "The answer addresses every part of the question asked.",
+      "weight": 1.0
+    },
+    {
+      "id": "tone",
+      "description": "The answer is polite, professional, and appropriately concise.",
+      "weight": 1.0
+    }
+  ]
+}

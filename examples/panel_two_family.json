@@ -1,0 +1,17 @@
+{
+  "id": "two_family_panel",
+  "version": "1.0.0",
+  "name": "Two-family demo panel",
+  "members": [
+    {
+      "id": "claude-member",
+      "provider": "fake",
+      "model": "claude-sonnet-5"
+    },
+    {
+      "id": "openai-member",
+      "provider": "fake",
+      "model": "gpt-4o-mini"
+    }
+  ]
+}

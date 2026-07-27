@@ -1,0 +1,21 @@
+[project]
+name = "auditlm-provider-openai-compatible"
+version = "0.1.0"
+description = "AuditLM ModelProvider adapter for OpenAI-compatible chat-completions APIs (Phase 2 remainder)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "auditlm-core",
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/auditlm_provider_openai_compatible"]
+
+[tool.uv.sources]
+auditlm-core = { workspace = true }

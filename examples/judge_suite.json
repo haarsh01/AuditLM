@@ -1,0 +1,20 @@
+{
+  "name": "demo-support-bot-judged",
+  "dataset_path": "evals/golden/sample_qa.jsonl",
+  "target_ref": "examples.demo_target:answer",
+  "target_type": "callable",
+  "evaluators": [
+    {
+      "id": "rubric_judge",
+      "config": {
+        "provider": "fake",
+        "model": "claude-sonnet-5",
+        "rubric_path": "examples/rubric_support_quality.json",
+        "content_transmission_consent": true,
+        "samples": 3
+      }
+    }
+  ],
+  "project_id": "demo",
+  "timeout_seconds": 10.0
+}
