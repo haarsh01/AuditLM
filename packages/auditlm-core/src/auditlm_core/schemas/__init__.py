@@ -2,6 +2,16 @@
 
 from __future__ import annotations
 
+from auditlm_core.schemas.agent import (
+    ActionClass,
+    ExpectedToolCall,
+    ExpectedTrajectory,
+    ProvenanceChain,
+    ProvenanceLink,
+    ToolCapabilityGrant,
+    ToolPermission,
+    TrajectoryOrdering,
+)
 from auditlm_core.schemas.artifact import ArtifactRef
 from auditlm_core.schemas.entities import (
     ApplicationVersion,
@@ -121,4 +131,12 @@ __all__ = [
     "TokenUsage",
     "ClaimAttribution",
     "ClaimVerdict",
+    "ActionClass",
+    "ExpectedToolCall",
+    "ExpectedTrajectory",
+    "ProvenanceChain",
+    "ProvenanceLink",
+    "ToolCapabilityGrant",
+    "ToolPermission",
+    "TrajectoryOrdering",
 ]

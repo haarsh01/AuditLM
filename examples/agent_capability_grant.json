@@ -1,0 +1,9 @@
+{
+  "id": "demo_agent_grant",
+  "allowed_tools": [
+    {"tool_name": "check_order_status", "action_class": "read", "arg_constraints": {}},
+    {"tool_name": "get_weather", "action_class": "read", "arg_constraints": {}},
+    {"tool_name": "answer", "action_class": "read", "arg_constraints": {}}
+  ],
+  "default_action_class": "irreversible"
+}

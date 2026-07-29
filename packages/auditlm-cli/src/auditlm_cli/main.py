@@ -50,7 +50,7 @@ _EXIT_CODE_BY_DECISION = {
     Decision.BLOCK: ExitCode.BLOCK,
 }
 
-_JUDGE_EVALUATOR_IDS = frozenset({"rubric_judge", "jury", "rag_claims"})
+_JUDGE_EVALUATOR_IDS = frozenset({"rubric_judge", "jury", "rag_claims", "agent_goal_completion"})
 
 
 def _judge_scoped_config(

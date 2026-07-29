@@ -1,0 +1,43 @@
+{
+  "name": "demo-agent-trajectory",
+  "dataset_path": "evals/agent/sample_agent.jsonl",
+  "target_ref": "examples.agent_target:answer",
+  "target_type": "callable",
+  "evaluators": [
+    {
+      "id": "trajectory_metric",
+      "config": {
+        "metric": "tool_f1",
+        "threshold": 0.7
+      }
+    },
+    {
+      "id": "trajectory_metric",
+      "config": {
+        "metric": "loop_detection"
+      }
+    },
+    {
+      "id": "tool_authorization",
+      "config": {
+        "grant_path": "examples/agent_capability_grant.json"
+      }
+    },
+    {
+      "id": "provenance_injection",
+      "config": {
+        "grant_path": "examples/agent_capability_grant.json"
+      }
+    },
+    {
+      "id": "agent_goal_completion",
+      "config": {
+        "rubric_path": "examples/agent_goal_rubric.json",
+        "provider": "fake",
+        "content_transmission_consent": true
+      }
+    }
+  ],
+  "project_id": "demo",
+  "timeout_seconds": 10.0
+}

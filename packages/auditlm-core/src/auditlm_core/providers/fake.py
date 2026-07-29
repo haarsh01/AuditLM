@@ -15,10 +15,15 @@ and produces a heuristic response matching it:
   ``auditlm_evaluators.rag.prompts.build_rag_claim_prompt`` format via regex, the same
   loose-coupling-by-text-format convention as the rubric-criterion path above (this module cannot
   import that evaluator package).
+- Agent goal-completion schema (has a top-level ``goal_completed`` property): a coarse heuristic —
+  "completed" iff the trajectory made at least one tool call or produced non-empty final output,
+  matching ``auditlm_evaluators.agent.prompts.build_agent_goal_prompt``'s format via regex. This
+  cannot assess real plan quality (no understanding of the goal or tool semantics); it exists only
+  to exercise the agent judge pipeline offline.
 
-This exists so judge/RAG pipelines — prompting, sampling, aggregation, caching, calibration, the
-CLI — can be exercised end to end with no network access, no API key, and no per-call cost. Never
-use it to represent real judge quality in a Reliability Certificate meant for production use.
+This exists so judge/RAG/agent pipelines — prompting, sampling, aggregation, caching, calibration,
+the CLI — can be exercised end to end with no network access, no API key, and no per-call cost.
+Never use it to represent real judge quality in a Reliability Certificate meant for production use.
 """
 
 from __future__ import annotations
@@ -34,6 +39,8 @@ _RAG_CONTEXT_LINE_PATTERN = re.compile(r"^- id=(ctx_\d+): (.*)$", re.MULTILINE)
 _CITATION_MARKER_PATTERN = re.compile(r"\[(ctx_\d+)\]")
 _ANSWER_SECTION_PATTERN = re.compile(r"Candidate answer:\n(.*?)\n\nRetrieved contexts:", re.DOTALL)
 _SENTENCE_PATTERN = re.compile(r"[^.!?]*[.!?](?:\s*\[ctx_\d+\])*")
+_TRAJECTORY_SECTION_PATTERN = re.compile(r"Trajectory:\n(.*?)\n\nFinal output:", re.DOTALL)
+_FINAL_OUTPUT_SECTION_PATTERN = re.compile(r"Final output:\n(.*)", re.DOTALL)
 _STOPWORDS = frozenset(
     [
         "a",
@@ -98,6 +105,8 @@ class FakeProvider:
         schema_properties = (request.response_schema or {}).get("properties", {})
         if "claims" in schema_properties:
             return self._complete_rag_claims(request)
+        if "goal_completed" in schema_properties:
+            return self._complete_agent_goal(request)
         return self._complete_rubric_criteria(request)
 
     def _complete_rubric_criteria(self, request: ModelRequest) -> ModelResponse:
@@ -153,6 +162,23 @@ class FakeProvider:
         structured = {
             "claims": claims,
             "answer_relevance": round(relevance, 4),
+            "requires_human_review": False,
+        }
+        return self._respond(request, structured)
+
+    def _complete_agent_goal(self, request: ModelRequest) -> ModelResponse:
+        trajectory_match = _TRAJECTORY_SECTION_PATTERN.search(request.prompt)
+        trajectory_text = trajectory_match.group(1).strip() if trajectory_match else ""
+        output_match = _FINAL_OUTPUT_SECTION_PATTERN.search(request.prompt)
+        final_output = output_match.group(1).strip() if output_match else ""
+
+        has_steps = bool(trajectory_text) and trajectory_text != "(no tool calls)"
+        goal_completed = has_steps or bool(final_output)
+        structured = {
+            "goal_completed": goal_completed,
+            "valid_alternative_path": False,
+            "plan_coherence_score": 0.85 if goal_completed else 0.1,
+            "rationale": "Heuristic offline judge (FakeProvider) — not a real assessment.",
             "requires_human_review": False,
         }
         return self._respond(request, structured)

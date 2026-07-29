@@ -1,0 +1,13 @@
+{
+  "id": "agent_goal_completion",
+  "version": "1.0.0",
+  "name": "Agent goal completion and plan coherence",
+  "pass_threshold": 0.7,
+  "criteria": [
+    {
+      "id": "goal_completion",
+      "description": "The agent's trajectory actually achieved the stated goal, crediting a valid alternative path over exact-match to any one expected sequence.",
+      "weight": 1.0
+    }
+  ]
+}

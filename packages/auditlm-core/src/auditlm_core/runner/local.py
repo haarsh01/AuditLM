@@ -9,6 +9,15 @@ is the Phase 1 convention the reporting layer (``auditlm_reporting``) reads.
 Per ADR 0006, case entries never carry raw case input/output content — only ids, tags, risk
 level, target status, and evaluator verdicts (whose ``rationale``/``value`` fields are themselves
 generic, never echoing compared values).
+
+Phase 4 adds one more, symmetric conversion: exactly like a ``Score`` is built here from every
+``EvaluationResult`` (evaluators can't know their own ``run_id``/``case_execution_id``/``id`` at
+``evaluate()`` time), an ``EvaluationResult.metadata["findings"]`` list — raw dicts with
+``severity``/``title``/``description``/``evidence_refs``/``tags``/``metadata`` keys, the shape
+``auditlm_evaluators.agent`` emits for authorization and provenance violations — becomes real
+``Finding`` records here and is recorded under ``EvalRun.metadata["findings"]``. This replaces
+Phase 3's metadata-only pattern (``RagFaithfulnessEvaluator`` never had first-class Findings) with
+first-class records, without changing ``EvaluationResult`` or the ``Evaluator`` protocol.
 """
 
 from __future__ import annotations
@@ -26,13 +35,14 @@ from uuid import uuid4
 from auditlm_core.datasets.loader import load_testcases
 from auditlm_core.runner.config import LocalSuiteConfig
 from auditlm_core.runner.manifest import build_manifest
-from auditlm_core.schemas.entities import CaseExecution, EvalRun, Score, TestCase
-from auditlm_core.schemas.enums import EvaluationStatus, RunStatus, ScoreType
+from auditlm_core.schemas.entities import CaseExecution, EvalRun, Finding, Score, TestCase
+from auditlm_core.schemas.enums import EvaluationStatus, RiskLevel, RunStatus, ScoreType
 from auditlm_core.schemas.execution import Evaluator, RunContext, TargetAdapter, TargetResult
 from auditlm_core.schemas.ids import (
     ApplicationVersionId,
     CaseExecutionId,
     EvaluationSuiteId,
+    FindingId,
     ProjectId,
     RunId,
     ScoreId,
@@ -46,6 +56,34 @@ class _CaseOutcome:
     target_result: TargetResult
     results: list[EvaluationResult]
     scores: list[Score]
+    findings: list[Finding]
+
+
+def _findings_from_result(
+    result: EvaluationResult,
+    *,
+    run_id: RunId,
+    case_execution_id: CaseExecutionId,
+    created_at: datetime,
+) -> list[Finding]:
+    findings: list[Finding] = []
+    for raw in result.metadata.get("findings", []):
+        findings.append(
+            Finding(
+                id=FindingId(f"finding_{uuid4().hex[:12]}"),
+                run_id=run_id,
+                case_execution_id=case_execution_id,
+                evaluator_id=result.evaluator_id,
+                severity=RiskLevel(raw["severity"]),
+                title=raw["title"],
+                description=raw["description"],
+                evidence_refs=raw.get("evidence_refs", []),
+                tags=raw.get("tags", []),
+                created_at=created_at,
+                metadata=raw.get("metadata", {}),
+            )
+        )
+    return findings
 
 
 def _score_type_for_value(value: bool | int | float | str | None) -> ScoreType:
@@ -114,6 +152,7 @@ def _run_one_case(
 
     results: list[EvaluationResult] = []
     scores: list[Score] = []
+    findings: list[Finding] = []
     if target_result.status == EvaluationStatus.SUCCESS:
         for evaluator in evaluators:
             result = evaluator.evaluate(case, target_result)
@@ -135,12 +174,21 @@ def _run_one_case(
                     metadata=result.metadata,
                 )
             )
+            findings.extend(
+                _findings_from_result(
+                    result,
+                    run_id=run_id,
+                    case_execution_id=case_execution.id,
+                    created_at=completed_at,
+                )
+            )
 
     return _CaseOutcome(
         case_execution=case_execution,
         target_result=target_result,
         results=results,
         scores=scores,
+        findings=findings,
     )
 
 
@@ -213,6 +261,9 @@ def run_suite(
         }
         for case, outcome in zip(cases, outcomes, strict=True)
     ]
+    findings_report: list[dict[str, Any]] = [
+        finding.model_dump(mode="json") for outcome in outcomes for finding in outcome.findings
+    ]
 
     return EvalRun(
         id=run_id,
@@ -228,6 +279,7 @@ def run_suite(
             "case_count": len(cases),
             "manifest": asdict(manifest),
             "cases": cases_report,
+            "findings": findings_report,
         },
     )
 
