@@ -17,7 +17,10 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+from sqlalchemy.orm import Session
 
+from auditlm_api import ingest as service_ingest
+from auditlm_api.db import get_session_factory
 from auditlm_cli.exit_codes import ExitCode
 from auditlm_core.compare import ComparisonError, compare_runs
 from auditlm_core.datasets.loader import DatasetLoadError, validate_file
@@ -28,7 +31,7 @@ from auditlm_core.runner.config import SuiteConfigError, load_suite_config, reso
 from auditlm_core.runner.local import run_suite
 from auditlm_core.runner.manifest import hash_bytes
 from auditlm_core.schemas.comparison import ComparisonResult
-from auditlm_core.schemas.entities import EvalRun, GateDecision, Policy
+from auditlm_core.schemas.entities import EvalRun, GateDecision, HumanAnnotation, Policy
 from auditlm_core.schemas.enums import Decision
 from auditlm_core.schemas.execution import TargetAdapter
 from auditlm_core.schemas.ids import PolicyId, ProjectId
@@ -406,6 +409,111 @@ def compare(
     typer.echo(f"\nreport: {resolved_report_path}")
 
     raise typer.Exit(code=int(_exit_code_for_decision(gate)))
+
+
+_IngestKind = str  # "reports" | "policy" | "certificate" | "review-queue"
+
+
+def _iter_report_files(path: Path) -> list[Path]:
+    if path.is_file():
+        return [path]
+    return sorted(path.rglob("*.report.json"))
+
+
+@app.command()
+def ingest(
+    path: Annotated[Path, typer.Argument(help="A report file/directory, or an artifact file.")],
+    kind: Annotated[
+        str,
+        typer.Option(
+            "--kind",
+            help="What 'path' contains: 'reports' (default, *.report.json, recursive over a "
+            "directory), 'policy' (a ReleasePolicy document), 'certificate' (a "
+            "JudgeReliabilityCertificate JSON file), or 'review-queue' (a human_queue.jsonl or "
+            "JSON-array file of HumanAnnotation records).",
+        ),
+    ] = "reports",
+    project_id: Annotated[
+        str, typer.Option("--project-id", help="Used when --kind=policy.")
+    ] = "local",
+    certificate_id: Annotated[
+        str | None,
+        typer.Option(
+            "--id",
+            help="Stable id to store the certificate under (required for --kind=certificate).",
+        ),
+    ] = None,
+) -> None:
+    """Ingest already-produced AuditLM artifacts into the Phase 6B service database.
+
+    Never runs an evaluation — validates each artifact against its existing schema, then upserts it
+    (idempotent by id; re-ingesting identical content is a no-op). See ADR 0012.
+    """
+
+    def _run(session: Session) -> int:
+        if kind == "reports":
+            files = _iter_report_files(path)
+            if not files:
+                typer.echo(f"error: no *.report.json files found under {path}")
+                return int(ExitCode.ERROR)
+            changed = 0
+            for file in files:
+                document = json.loads(file.read_text())
+                _row, was_changed = service_ingest.ingest_report(session, document)
+                changed += int(was_changed)
+                typer.echo(f"  {'ingested' if was_changed else 'unchanged'}: {file}")
+            typer.echo(f"ingest: {len(files)} report(s) processed, {changed} written")
+            return int(ExitCode.PASS)
+
+        if kind == "policy":
+            policy = load_policy(path, project_id=project_id)
+            service_ingest.ingest_policy(session, policy)
+            typer.echo(f"ingest: policy {policy.id} written")
+            return int(ExitCode.PASS)
+
+        if kind == "certificate":
+            if certificate_id is None:
+                typer.echo("error: --id is required for --kind=certificate")
+                return int(ExitCode.ERROR)
+            certificate = JudgeReliabilityCertificate.model_validate(json.loads(path.read_text()))
+            service_ingest.ingest_certificate(session, certificate, id=certificate_id)
+            typer.echo(f"ingest: certificate {certificate_id} written")
+            return int(ExitCode.PASS)
+
+        if kind == "review-queue":
+            if path.suffix == ".jsonl":
+                records = [
+                    json.loads(line) for line in path.read_text().splitlines() if line.strip()
+                ]
+            else:
+                records = json.loads(path.read_text())
+            for record in records:
+                annotation = HumanAnnotation.model_validate(record)
+                service_ingest.ingest_annotation(session, annotation)
+            typer.echo(f"ingest: {len(records)} review-queue annotation(s) written")
+            return int(ExitCode.PASS)
+
+        typer.echo(
+            f"error: --kind must be one of reports/policy/certificate/review-queue, got {kind!r}"
+        )
+        return int(ExitCode.ERROR)
+
+    session_factory = get_session_factory()
+    session = session_factory()
+    try:
+        try:
+            exit_code = _run(session)
+        except (OSError, ValueError, KeyError) as exc:
+            typer.echo(f"error: {exc}")
+            session.rollback()
+            raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+        if exit_code == int(ExitCode.PASS):
+            session.commit()
+        else:
+            session.rollback()
+        raise typer.Exit(code=exit_code)
+    finally:
+        session.close()
 
 
 def _print_certificate_summary(certificate: JudgeReliabilityCertificate) -> None:

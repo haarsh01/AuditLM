@@ -2,8 +2,8 @@
 
 > Living status tracker. Update this file as part of every task, not after.
 
-**Current phase: Phase 5 — Comparison & scientific gating (complete).**
-**Last updated:** 2026-07-28.
+**Current phase: Phase 6B — Service mode (FastAPI + PostgreSQL) (complete).**
+**Last updated:** 2026-07-29.
 
 ---
 
@@ -17,7 +17,8 @@
 | 3 | RAG evaluation (retrieval, faithfulness, citations) | No | ☑ Complete — local quality gate green |
 | 4 | Agent & tool evaluation (trajectories, tool auth) | No | ☑ Complete — local quality gate green |
 | 5 | Comparison & scientific gating (baseline, bootstrap) | No | ☑ Complete — local quality gate green |
-| 6 | Service mode + dashboard (FastAPI + Postgres + Next.js) | YES | ☐ |
+| 6A | Dashboard frontend only (Next.js, contract-first, fixture-backed) | YES | ☑ Complete — local quality gate green |
+| 6B | Service mode (FastAPI + Postgres) behind the same contract | YES | ☑ Complete — local quality gate green |
 | 7 | Security & red-team expansion (OWASP catalog) | No | ☐ |
 | 8 | Production feedback loop (OTLP, drift, promotion) | No | ☐ |
 
@@ -522,6 +523,113 @@
   empty-spec default. 527 tests passing; `ruff check`, `ruff format --check`, and `mypy` (strict)
   all clean; no new external runtime dependency; every stats function seeded/deterministic.
 
+## Done in Phase 6A
+
+Frontend-only dashboard (`apps/web`, Next.js 16 App Router + TypeScript + Tailwind v4). No backend,
+database, auth server, or evaluation logic — every screen reads real engine output through one
+seam. This session resumed a prior, partially-completed Phase 6A run; see the "reused vs. added"
+note below.
+
+- **Contract-first types**: `packages/auditlm-reporting/src/auditlm_reporting/schema.py` adds
+  `ReportDocument`/`ReportRun`/`ReportCase`/`ReportGate`/`ReportManifest` (additive, matches
+  `build_report_document`'s existing dict output field-for-field). `scripts/export_web_fixtures.py`
+  exports `schemas/generated/*.schema.json` via `model_json_schema()` for `ReportDocument`,
+  `ComparisonResult`, `JudgeReliabilityCertificate`, `HumanAnnotation`, `PolicySpec`;
+  `apps/web/scripts/generate-types.ts` turns those into `apps/web/lib/types/generated/*.ts`. See
+  ADR 0011.
+- **The `lib/api/` seam**: `apps/web/lib/api/client.ts` is the only place that reads fixture data
+  (`fixtures-data.ts`); every screen goes through its typed functions via `lib/api/hooks.ts`'s
+  TanStack Query hooks. Phase 6B swaps function bodies for real HTTP calls with no other file
+  changing.
+- **Real fixtures, seven screens**: `fixtures/` is 100% real CLI/engine output (`auditlm run`,
+  `auditlm compare`, the real calibration/judge code path), never hand-typed. Runs list, run
+  detail, case evidence (input/output/trace/claims/scores tabs), comparison (Δ chart + power),
+  review queue (with a working submit-annotation flow), judges (list + trusted/untrusted
+  certificate detail), and policies (list + all four DSL rule-family sections) — 9 routes covering
+  the 7 screens.
+- **Both named acceptance fixtures demonstrated**: `fixtures/runs/run-agent.json` (BLOCK from a
+  confirmed prompt-injection `Finding`) already existed; this session added
+  `fixtures/runs/run-insufficient-evidence.json` — a real `auditlm compare` run (via
+  `scripts/export_web_fixtures.py::export_insufficient_evidence_fixture`, same recipe as
+  `test_underpowered_metric_maps_to_insufficient_evidence_warn_by_default`) producing a genuine
+  top-level `INSUFFICIENT_EVIDENCE` `GateDecision`, wired into `fixtures-data.ts` and visible on the
+  runs list, run detail, and compare screens.
+- **States + design**: `components/states.tsx` (`LoadingSkeleton`/`EmptyState`/`ErrorState`/
+  `InsufficientEvidencePanel`) used consistently across all seven screens; dark-first token system
+  in `app/globals.css` (one accent, rationed pass/warn/block semantic color, monospace for
+  numeric/id data), light-mode override, `ThemeProvider`/`ThemeToggle`.
+- **Tests, all green and offline**: 8 Vitest component tests (`MetricCard`, `VerdictBadge`); 19
+  Playwright e2e tests added this session (`apps/web/tests/e2e/`, `playwright.config.ts` — builds
+  and serves the app itself, no network) covering all seven screens, loading/empty/error states,
+  the review-queue submit flow, and basic accessibility (landmark nav, keyboard-operable table
+  rows, `role="alert"` error announcements). `tsc --noEmit`, `eslint`, `vitest run`, `next build`,
+  and `playwright test` all clean.
+- **A11y fix found by the e2e suite**: `components/data-table.tsx`'s clickable `<TableRow>` had
+  `role="button"` overriding the native `row` role, breaking table semantics for assistive tech;
+  removed (keyboard activation still works via `tabIndex`/`onKeyDown`).
+- **ADR 0011** (`docs/adr/0011-frontend-architecture-and-api-contract.md`) written this session,
+  documenting the above decisions — referenced in code comments throughout `apps/web` since before
+  this session but never previously committed to disk.
+- **Reused, not rewritten**: the entire `apps/web/app|components|lib` tree, all pre-existing
+  fixtures, `scripts/export_web_fixtures.py`'s existing exporters, and `apps/web/scripts/
+  generate-types.ts` were already correct and are unchanged in substance — this session's diff is
+  the missing `INSUFFICIENT_EVIDENCE` fixture, the Playwright suite, the data-table a11y fix, the
+  vitest e2e-exclude glob, `apps/web/README.md`, and ADR 0011.
+
+## Done in Phase 6B
+
+New `apps/api` (package `auditlm-api`, a uv workspace member): FastAPI + PostgreSQL persistence and
+a read API serving the exact contract `apps/web/lib/api/` already codes against. Ingests
+already-produced report JSON; runs no evaluation itself. See ADR 0012.
+
+- **Persistence**: SQLAlchemy 2 models (`apps/api/src/auditlm_api/models.py`) — `runs` (indexed
+  `decision`/`suite_id`/`started_at`/`project_id` plus a `report` JSONB column holding the full,
+  byte-faithful `ReportDocument`), `findings` (its own table, indexed on `run_id`+`severity`, for
+  cross-run security queries), `comparisons`, `judge_certificates`, `human_annotations`,
+  `policies`. Alembic migration `4d658fb2407a` (`alembic upgrade head`/`downgrade base` both
+  verified against real Postgres, and covered by an automated test using a throwaway database).
+- **Ingestion** (`auditlm_api/ingest.py`, wired into the CLI as `auditlm ingest <path>
+  [--kind reports|policy|certificate|review-queue]`): validates each artifact against its existing
+  Pydantic schema, then upserts by id — idempotent (SHA-256 content-hash short-circuit: re-ingesting
+  identical content is a true no-op; re-ingesting a changed report under the same id updates in
+  place; a run's findings are replaced, not diffed, on re-ingest). `packages/auditlm-cli` gained one
+  workspace-internal dependency on `auditlm-api` (no new *external* dependency declared there — see
+  ADR 0012) so the CLI and the service share one definition of "what an upsert means."
+- **API** (`auditlm_api/main.py` + `routers/`): `GET /runs` (paginated, filterable by
+  `decision`/`suite_id`/`q`), `GET /runs/:id`, `GET /runs/:id/cases/:caseId`,
+  `GET /runs/:id/comparison?baseline=`, `GET /judges/certificates[/:id]`, `GET /review-queue`,
+  `POST /review-queue/:caseId`, `GET /policies[/:id]`. Every response reuses an existing
+  `auditlm-core`/`auditlm-reporting` schema directly except two additive, non-generated models
+  (`RunSummary`, `CertificateSummary`) the task's own scope anticipated — see ADR 0012 for why.
+  Bearer-token auth (`AUDITLM_API_TOKEN`) required on the one write endpoint, configurable on reads.
+- **Contract tests** (`apps/api/tests/test_contract.py`, 17 tests): ingest the real 6A fixtures —
+  including `run-agent.json` (BLOCK-on-injection) and `run-insufficient-evidence.json`
+  (`INSUFFICIENT_EVIDENCE`) — and assert each endpoint's response matches. Plus
+  `test_ingest.py` (idempotency, 4 tests), `test_runs_filtering.py` (pagination/filtering, 6 tests),
+  `test_migrations.py` (Alembic up/down, 2 tests) — 29 tests total, all against **real PostgreSQL**
+  (a local instance; this sandbox had no Docker — see Known limitations). `ruff`, `ruff format`,
+  and `mypy --strict` clean across the whole repo (140 source files); all 527 pre-existing tests
+  plus these 29 still pass (556 total).
+- **Frontend seam swap** (`apps/web/lib/api/`, nothing outside it touched): `client.ts` is now a
+  ~10-line dispatcher between `fixture-client.ts` (offline, default — unchanged behavior from 6A)
+  and `http-client.ts` (new — real `fetch()` calls, snake_case-JSON-in/camelCase-out mapping),
+  selected by `NEXT_PUBLIC_API_BASE_URL`. The `withComparison` fixture-era helper is gone from
+  `client.ts` — its merge logic moved into `fixtures-data.ts`'s one-time `RUN_DOCUMENTS`
+  construction, so fixture mode behaves identically with the helper itself removed, per the task's
+  explicit acceptance line. `getPolicy(id)` (already present in 6A, unused by any screen) now has a
+  working HTTP body hitting `GET /policies/:id`; `PolicyDetailPage` itself is untouched (still
+  `usePolicies()` + find — changing that hook call would be a screen change, out of this slice's
+  bound). Verified: `tsc`/`eslint`/`vitest` (8/8) green, `next build` clean, and the full 19-test
+  6A Playwright suite green **both** in fixture mode (offline, unchanged) **and** against a live
+  local stack (real Postgres + `uvicorn` + `next build`/`start` wired to it via
+  `NEXT_PUBLIC_API_BASE_URL`) — the capstone proof the seam swap is invisible to the frontend.
+- **`docker-compose.yml`** (db/api/web, healthchecks, `.env.example`, `apps/api/Dockerfile`,
+  `apps/web/Dockerfile`) written per §4e — see Known limitations for why it's untested by this
+  session specifically via `docker compose up`.
+- **ADR 0012** (`docs/adr/0012-service-persistence-and-ingestion.md`): JSONB-plus-indexed-columns
+  as an ADR-0003-consistent interim tier, report-JSON-as-source-of-truth idempotent ingestion, the
+  two additive response models and why they don't violate "reuse the schemas," the auth model.
+
 ## Known limitations / deferred
 
 - **Resolved in Phase 5** (see "Done in Phase 5" below): `GateDecision.rule_outcomes` is now typed
@@ -596,12 +704,65 @@
   other, and `examples/runs/{base,cand}` via `auditlm compare`).
 - No online/sequential testing, bandits, or canary/shadow rollout — explicitly out of scope per
   the Phase 5 task's stop conditions (Phase 8, production feedback loop).
+- **Resolved in Phase 6B**: `lib/api/client.ts`'s `withComparison` helper (a fixture-era-only seam
+  artifact, ADR 0011) is gone from `client.ts`; the live client resolves comparisons server-side
+  (`GET /runs/:id`, ADR 0012), and fixture mode does the equivalent merge once at module load in
+  `fixtures-data.ts` instead of per call.
+- **Phase 6A→6B carryover, still open**: `PolicyDetailPage` still fetches the full policy list and
+  finds by id client-side rather than calling `getPolicy(id)` — `getPolicy(id)` itself is now fully
+  wired end-to-end (both fixture and live HTTP implementations, `GET /policies/:id` tested), but
+  switching the screen to call it would be a component change, out of Phase 6B's explicit
+  frontend-touch boundary (`lib/api/` only). Trivial to flip whenever a frontend-scoped task allows
+  touching `app/policies/[id]/page.tsx`.
+- **Phase 6A**: no dedicated component test for `data-table.tsx`'s row semantics (the `role="button"`
+  regression fixed in Phase 6A was caught by the Playwright e2e suite, not a unit test) — the e2e
+  coverage is real but a faster-feedback unit-level a11y check doesn't exist yet.
+- **Phase 6B**: no Docker was available in the sandbox this phase was built in — `docker-compose.yml`
+  and both `Dockerfile`s are written per spec and the YAML validates, but `docker compose up` itself
+  was never executed. Every other acceptance path (migrations, ingestion, the API, the contract
+  tests, and the capstone Playwright run) was instead verified against a real local PostgreSQL
+  instance plus directly-run `uvicorn`/`next build && next start` processes wired together the same
+  way the compose file wires them (same env vars, same ports) — functionally equivalent, but the
+  compose file itself is unverified. Verify with a real `docker compose up -d && curl
+  localhost:8000/health` before relying on it.
+- **Phase 6B**: `GET /runs/:id/cases/:caseId`'s `testCase`/`targetOutput`/`trace` fields are always
+  `null` for a real ingested run — `ReportCase` never carries raw case content (ADR 0006), so there
+  is nothing for the service to serve there yet (6A's `fixtures/evidence/*.json` was fixture-
+  generation-time-only, sourced directly from demo dataset/target functions, never from a report).
+  The frontend already renders this as "not available for this run." A future phase adding an
+  artifact/content-capture story (ADR 0003's object-storage tier) would give this endpoint
+  something real to return.
+- **Phase 6B**: findings are joined to a case only via an evidence_ref of the literal form
+  `case:<caseId>`; every real Finding fixture ingested so far uses `span:<id>` refs instead (into a
+  trace the service doesn't have), so `findings` on the case-evidence endpoint is empty in practice
+  today — an honest limitation, not a bug, flagged in ADR 0012.
+- **Phase 6B**: CORS origins must match the browser's origin exactly, including host — a live-stack
+  smoke test during this phase failed until `127.0.0.1:3411` was added alongside `localhost:3411`
+  (Playwright's default `baseURL` uses `127.0.0.1`); `.env.example` now calls this out.
+- **Phase 6B**: bearer-token auth is a single shared secret (`AUDITLM_API_TOKEN`), not per-user
+  identity/RBAC — explicitly deferred to the blueprint's later "user auth suitable for single
+  organization" Phase 6 acceptance item, not this slice's (ADR 0012).
+- No server-side run execution, worker/Celery, or object-storage artifact offload — explicitly out
+  of scope for Phase 6B (see ADR 0012's Alternatives/Forward-compat); the CLI's `auditlm ingest`
+  is the only way data reaches the service.
 
 ## Next recommended task
 
-**Phase 6 — Service mode and dashboard** (blueprint: FastAPI + Postgres + Next.js — the first
-phase that produces a website). Read `CLAUDE.md` §3's "thin vertical slice" note and §7 before
-scaffolding `apps/api`/`apps/worker`/`apps/web`; the evaluation core (Phases 0-5: schemas, run
-engine, deterministic/RAG/agent evaluators, the judge stack, comparison, and the policy DSL) is
-now complete and should be exposed via a service, not re-implemented. Scope a single bounded task
-rather than building the whole service layer in one pass, per `CLAUDE.md` §3's golden rule.
+**Phase 6C — the worker/run-triggering slice, or Phase 7 (security & red-team expansion).**
+Phase 6B (`apps/api`) is complete: the dashboard now runs on real ingested data through the exact
+contract 6A built against, with zero component/type/screen changes. Two reasonable next steps,
+per `CLAUDE.md` §3's "one phase at a time" rule — pick one, don't do both in the same pass:
+
+- **Finish the blueprint's Phase 6 acceptance criteria not yet in scope**: server-side run
+  triggering via Celery/Redis (`apps/worker`), object-storage artifact offload (ADR 0003's deferred
+  tier), and real per-user auth/RBAC. Read ADR 0012's Forward-compat section first — it documents
+  exactly what's deferred and why.
+- **Phase 7 — security & red-team expansion** (OWASP-aligned test catalog, Promptfoo import/export,
+  a finding workflow with severity/remediation, attack repetition support) — the evaluation core's
+  side of the roadmap, independent of the service layer. `findings` already has its own indexed
+  table (Phase 6B) specifically so this phase's cross-run security queries have somewhere to land.
+
+Either way, verify `docker compose up -d && curl localhost:8000/health` for real on a machine with
+Docker before treating that specific acceptance line as proven — see Known limitations above.
+Read `CLAUDE.md` §3's "thin vertical slice" note and §7 first, and scope a single bounded task
+rather than building the whole next slice in one pass, per `CLAUDE.md` §3's golden rule.

@@ -1,0 +1,54 @@
+# Phase 6B (ADR 0012): Postgres + the API + the web app, wired so the dashboard runs on live
+# ingested data instead of static fixtures. `docker compose up -d`, then ingest something:
+#   docker compose exec api uv run --no-sync auditlm ingest examples/runs/
+# See .env.example for the values this file reads.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: auditlm
+      POSTGRES_PASSWORD: auditlm
+      POSTGRES_DB: auditlm
+    volumes:
+      - auditlm-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auditlm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      AUDITLM_API_DATABASE_URL: postgresql+psycopg://auditlm:auditlm@db:5432/auditlm
+      AUDITLM_API_TOKEN: ${AUDITLM_API_TOKEN:-dev-token}
+      AUDITLM_API_REQUIRE_AUTH_FOR_READS: ${AUDITLM_API_REQUIRE_AUTH_FOR_READS:-false}
+      AUDITLM_API_CORS_ORIGINS: '["http://localhost:3000"]'
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  auditlm-db-data:

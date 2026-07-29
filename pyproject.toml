@@ -12,6 +12,7 @@ dependencies = [
     "auditlm-reporting",
     "auditlm-provider-anthropic",
     "auditlm-provider-openai-compatible",
+    "auditlm-api",
 ]
 
 [tool.uv]
@@ -24,6 +25,7 @@ auditlm-evaluators = { workspace = true }
 auditlm-reporting = { workspace = true }
 auditlm-provider-anthropic = { workspace = true }
 auditlm-provider-openai-compatible = { workspace = true }
+auditlm-api = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -33,6 +35,7 @@ members = [
     "packages/auditlm-reporting",
     "packages/auditlm-provider-anthropic",
     "packages/auditlm-provider-openai-compatible",
+    "apps/api",
 ]
 
 [dependency-groups]
@@ -54,10 +57,11 @@ src = [
     "packages/auditlm-reporting/src",
     "packages/auditlm-provider-anthropic/src",
     "packages/auditlm-provider-openai-compatible/src",
+    "apps/api/src",
     "tests",
     "examples",
 ]
-extend-exclude = ["docs/"]
+extend-exclude = ["docs/", "apps/web/", "apps/api/alembic/versions/"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "N", "C4"]
@@ -71,6 +75,7 @@ known-first-party = [
     "auditlm_reporting",
     "auditlm_provider_anthropic",
     "auditlm_provider_openai_compatible",
+    "auditlm_api",
 ]
 
 [tool.ruff.format]
@@ -78,7 +83,7 @@ quote-style = "double"
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src:packages/auditlm-provider-anthropic/src:packages/auditlm-provider-openai-compatible/src"
+mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src:packages/auditlm-provider-anthropic/src:packages/auditlm-provider-openai-compatible/src:apps/api/src"
 files = [
     "packages/auditlm-core/src",
     "packages/auditlm-cli/src",
@@ -86,6 +91,7 @@ files = [
     "packages/auditlm-reporting/src",
     "packages/auditlm-provider-anthropic/src",
     "packages/auditlm-provider-openai-compatible/src",
+    "apps/api/src",
     "tests",
     "examples",
 ]
