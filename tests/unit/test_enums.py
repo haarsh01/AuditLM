@@ -24,7 +24,7 @@ def test_span_kind_members() -> None:
 
 
 def test_decision_members() -> None:
-    assert {m.value for m in Decision} == {"PASS", "WARN", "BLOCK"}
+    assert {m.value for m in Decision} == {"PASS", "WARN", "BLOCK", "INSUFFICIENT_EVIDENCE"}
 
 
 def test_score_type_members() -> None:

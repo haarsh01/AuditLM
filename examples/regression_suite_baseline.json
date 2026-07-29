@@ -1,0 +1,11 @@
+{
+  "name": "base",
+  "dataset_path": "evals/regression/sample_regression.jsonl",
+  "target_ref": "examples.regression_target:baseline_answer",
+  "target_type": "callable",
+  "evaluators": [
+    {"id": "exact_match", "config": {"field": "answer"}}
+  ],
+  "project_id": "demo",
+  "timeout_seconds": 10.0
+}

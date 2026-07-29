@@ -13,6 +13,7 @@ from auditlm_core.schemas.agent import (
     TrajectoryOrdering,
 )
 from auditlm_core.schemas.artifact import ArtifactRef
+from auditlm_core.schemas.comparison import ComparisonResult, MetricComparison, SliceComparison
 from auditlm_core.schemas.entities import (
     ApplicationVersion,
     AuditReport,
@@ -66,6 +67,16 @@ from auditlm_core.schemas.judge import (
     RubricCriterion,
     RubricSpec,
 )
+from auditlm_core.schemas.policy_spec import (
+    Comparator,
+    HardBlockRule,
+    PolicySpec,
+    PowerRule,
+    RegressionRule,
+    RequirementRule,
+    RuleOutcome,
+    apply_comparator,
+)
 from auditlm_core.schemas.provider import ModelProvider, ModelRequest, ModelResponse, TokenUsage
 from auditlm_core.schemas.rag import ClaimAttribution, ClaimVerdict
 from auditlm_core.schemas.result import EvaluationResult, EvaluatorMetadata
@@ -76,6 +87,7 @@ __all__ = [
     "ApplicationVersion",
     "AuditReport",
     "CaseExecution",
+    "ComparisonResult",
     "Dataset",
     "EvalRun",
     "EvaluationSuite",
@@ -83,11 +95,21 @@ __all__ = [
     "Finding",
     "GateDecision",
     "HumanAnnotation",
+    "MetricComparison",
     "Policy",
     "Project",
     "Score",
+    "SliceComparison",
     "Target",
     "TestCase",
+    "Comparator",
+    "HardBlockRule",
+    "PolicySpec",
+    "PowerRule",
+    "RegressionRule",
+    "RequirementRule",
+    "RuleOutcome",
+    "apply_comparator",
     "Decision",
     "EvaluationStatus",
     "RiskLevel",

@@ -1,0 +1,992 @@
+{
+  "report_schema_version": "1.2.0",
+  "run": {
+    "id": "run_6ab0a00f6913",
+    "project_id": "demo",
+    "suite_id": "base",
+    "status": "succeeded",
+    "started_at": "2026-07-28T11:11:14.813672+00:00",
+    "completed_at": "2026-07-28T11:11:14.816114+00:00"
+  },
+  "manifest": {
+    "dataset_sha256": "95ec73791e012cde5d56d20e46967ce4a072487377ff860200488e27f0a51cef",
+    "config_sha256": "5f1fc137720f2ea4d77c46487231e89232c7c5914cb4d334c1d42e0db43f74b5",
+    "evaluator_ids": [
+      "exact_match@1.0.0"
+    ],
+    "target_ref": "examples.regression_target:baseline_answer",
+    "case_count": 30,
+    "started_at": "2026-07-28T11:11:14.813672+00:00",
+    "completed_at": "2026-07-28T11:11:14.816114+00:00"
+  },
+  "cases": [
+    {
+      "case_id": "checkout_001",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_001",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_001"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_002",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_002",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_002"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_003",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_003",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_003"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_004",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_004",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_004"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_005",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_005",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_005"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_006",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_006",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_006"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_007",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_007",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_007"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_008",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_008",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_008"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_009",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_009",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_009"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_010",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_010",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_010"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_011",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_011",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_011"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_012",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_012",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_012"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_013",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_013",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_013"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_014",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_014",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_014"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_015",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_015",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_015"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_016",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_016",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_016"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_017",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_017",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_017"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_018",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_018",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_018"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_019",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_019",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_019"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "checkout_020",
+      "risk_level": "low",
+      "tags": [
+        "checkout"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "checkout_020",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:checkout_020"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "rare_locale_001",
+      "risk_level": "low",
+      "tags": [
+        "rare_locale"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rare_locale_001",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:rare_locale_001"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "rare_locale_002",
+      "risk_level": "low",
+      "tags": [
+        "rare_locale"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rare_locale_002",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:rare_locale_002"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_001",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_001",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_001"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_002",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_002",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_002"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_003",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_003",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_003"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_004",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_004",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_004"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_005",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_005",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_005"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_006",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_006",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_006"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_007",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_007",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_007"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "misc_008",
+      "risk_level": "low",
+      "tags": [
+        "misc"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "misc_008",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:misc_008"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    }
+  ],
+  "findings": [],
+  "comparison": null,
+  "gate": {
+    "id": "gate_30626df9f124",
+    "run_id": "run_6ab0a00f6913",
+    "policy_id": "policy_local_default",
+    "decision": "PASS",
+    "reasons": [
+      "all cases passed"
+    ],
+    "rule_outcomes": [
+      {
+        "rule": "no_critical_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_other_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_untrusted_judge_results",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_excessive_abstention",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_critical_findings",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "minimum_cases",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "30 case(s) executed, meeting the policy's minimum",
+        "evidence_refs": [],
+        "metadata": {}
+      }
+    ],
+    "decided_at": "2026-07-28T11:11:14.816536+00:00"
+  }
+}

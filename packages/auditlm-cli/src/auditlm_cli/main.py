@@ -19,13 +19,16 @@ from typing import Annotated, Any
 import typer
 
 from auditlm_cli.exit_codes import ExitCode
+from auditlm_core.compare import ComparisonError, compare_runs
 from auditlm_core.datasets.loader import DatasetLoadError, validate_file
+from auditlm_core.policy.dsl import PolicySpecError, load_policy
 from auditlm_core.policy.gate import evaluate_gate
 from auditlm_core.providers.errors import ProviderError
 from auditlm_core.runner.config import SuiteConfigError, load_suite_config, resolve_target_fn
 from auditlm_core.runner.local import run_suite
 from auditlm_core.runner.manifest import hash_bytes
-from auditlm_core.schemas.entities import Policy
+from auditlm_core.schemas.comparison import ComparisonResult
+from auditlm_core.schemas.entities import EvalRun, GateDecision, Policy
 from auditlm_core.schemas.enums import Decision
 from auditlm_core.schemas.execution import TargetAdapter
 from auditlm_core.schemas.ids import PolicyId, ProjectId
@@ -41,7 +44,7 @@ from auditlm_evaluators.judge import (
     load_gold_set,
 )
 from auditlm_evaluators.registry import UnknownEvaluatorError, build_provider, get_evaluator
-from auditlm_reporting.json_report import write_json_report
+from auditlm_reporting.json_report import load_run_report, write_json_report
 from auditlm_reporting.terminal import render_terminal_summary
 
 _EXIT_CODE_BY_DECISION = {
@@ -51,6 +54,46 @@ _EXIT_CODE_BY_DECISION = {
 }
 
 _JUDGE_EVALUATOR_IDS = frozenset({"rubric_judge", "jury", "rag_claims", "agent_goal_completion"})
+
+_CORRECTION_METHODS = frozenset({"holm", "benjamini_hochberg"})
+
+
+def _exit_code_for_decision(gate: GateDecision) -> ExitCode:
+    """PASS/WARN/BLOCK map statically; ``INSUFFICIENT_EVIDENCE`` maps to WARN or BLOCK per the
+    policy's own ``insufficient_evidence_severity`` (recorded on the gate at evaluation time —
+    see ``auditlm_core.policy.gate``). Exit codes stay exactly the documented PASS/WARN/BLOCK/ERROR
+    set (blueprint §19.1); ``INSUFFICIENT_EVIDENCE`` is never its own exit code."""
+    if gate.decision != Decision.INSUFFICIENT_EVIDENCE:
+        return _EXIT_CODE_BY_DECISION[gate.decision]
+    severity = gate.metadata.get("insufficient_evidence_severity", "warn")
+    return ExitCode.BLOCK if severity == "block" else ExitCode.WARN
+
+
+def _default_policy(project_id: str) -> Policy:
+    return Policy(
+        id=PolicyId("policy_local_default"),
+        project_id=ProjectId(project_id),
+        name="local-default",
+        version="1.0.0",
+        spec={},
+        created_at=datetime.now(UTC),
+        metadata={},
+    )
+
+
+def _load_policy_or_default(policy_path: Path | None, project_id: str) -> Policy:
+    if policy_path is None:
+        return _default_policy(project_id)
+    return load_policy(policy_path, project_id=project_id)
+
+
+def _load_baseline_comparison(
+    baseline_path: Path | None, candidate_run: EvalRun, *, seed: int, b: int, alpha: float
+) -> ComparisonResult | None:
+    if baseline_path is None:
+        return None
+    baseline_run = load_run_report(baseline_path)
+    return compare_runs(baseline_run, candidate_run, seed=seed, b=b, alpha=alpha)
 
 
 def _judge_scoped_config(
@@ -179,8 +222,39 @@ def run(
         Path | None,
         typer.Option("--report", help="Path to write the JSON report. Defaults under output-dir."),
     ] = None,
+    policy_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--policy",
+            help="Path to a ReleasePolicy document (JSON syntax). Defaults to guards-only.",
+        ),
+    ] = None,
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline",
+            help="Path to a prior run's report (file or directory) to compare this run against.",
+        ),
+    ] = None,
+    seed: Annotated[
+        int, typer.Option("--seed", help="Bootstrap RNG seed (only used with --baseline).")
+    ] = 0,
+    bootstrap_samples: Annotated[
+        int,
+        typer.Option(
+            "--bootstrap-samples", help="Bootstrap resample count (only with --baseline)."
+        ),
+    ] = 10000,
+    alpha: Annotated[
+        float, typer.Option("--alpha", help="Significance level (only used with --baseline).")
+    ] = 0.05,
 ) -> None:
-    """Run a local evaluation suite end to end and print a PASS/WARN/BLOCK verdict."""
+    """Run a local evaluation suite end to end and print a PASS/WARN/BLOCK verdict.
+
+    With ``--baseline``, also compares this run against a prior run's report and evaluates the
+    policy's regression/power rules; ``INSUFFICIENT_EVIDENCE`` maps to a WARN or BLOCK exit code
+    per the policy's ``insufficient_evidence_severity``.
+    """
     if not local:
         typer.echo("error: --service is not implemented until Phase 6 (service mode).")
         raise typer.Exit(code=int(ExitCode.ERROR))
@@ -221,24 +295,117 @@ def run(
         config_sha256=hash_bytes(raw_config),
     )
 
-    policy = Policy(
-        id=PolicyId("policy_local_default"),
-        project_id=ProjectId(suite_config.project_id),
-        name="local-default",
-        version="1.0.0",
-        spec={},
-        created_at=datetime.now(UTC),
-        metadata={},
-    )
-    gate = evaluate_gate(eval_run, policy)
+    try:
+        policy = _load_policy_or_default(policy_path, suite_config.project_id)
+    except (PolicySpecError, OSError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        comparison = _load_baseline_comparison(
+            baseline, eval_run, seed=seed, b=bootstrap_samples, alpha=alpha
+        )
+    except (ValueError, ComparisonError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        gate = evaluate_gate(eval_run, policy, comparison=comparison)
+    except PolicySpecError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
 
     resolved_report_path = report_path or (run_output_dir / f"{eval_run.id}.report.json")
-    write_json_report(eval_run, gate, resolved_report_path)
+    write_json_report(eval_run, gate, resolved_report_path, comparison)
 
-    typer.echo(render_terminal_summary(eval_run, gate))
+    typer.echo(render_terminal_summary(eval_run, gate, comparison))
     typer.echo(f"\nreport: {resolved_report_path}")
 
-    raise typer.Exit(code=int(_EXIT_CODE_BY_DECISION[gate.decision]))
+    raise typer.Exit(code=int(_exit_code_for_decision(gate)))
+
+
+@app.command()
+def compare(
+    baseline: Annotated[
+        Path, typer.Option("--baseline", help="Path to the baseline run's report (file or dir).")
+    ],
+    candidate: Annotated[
+        Path, typer.Option("--candidate", help="Path to the candidate run's report (file or dir).")
+    ],
+    policy_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--policy",
+            help="Path to a ReleasePolicy document (JSON syntax). Defaults to guards-only.",
+        ),
+    ] = None,
+    output_dir: Annotated[Path, typer.Option(help="Directory for the comparison report.")] = Path(
+        ".auditlm/compare"
+    ),
+    report_path: Annotated[
+        Path | None,
+        typer.Option("--report", help="Path to write the JSON report. Defaults under output-dir."),
+    ] = None,
+    seed: Annotated[int, typer.Option("--seed", help="Bootstrap RNG seed.")] = 0,
+    bootstrap_samples: Annotated[
+        int, typer.Option("--bootstrap-samples", help="Bootstrap resample count.")
+    ] = 10000,
+    alpha: Annotated[float, typer.Option("--alpha", help="Significance level.")] = 0.05,
+    power_target: Annotated[
+        float, typer.Option("--power-target", help="Target power for MDE/power reporting.")
+    ] = 0.8,
+    correction: Annotated[
+        str,
+        typer.Option(
+            "--correction", help="Multiplicity correction: 'holm' or 'benjamini_hochberg'."
+        ),
+    ] = "holm",
+) -> None:
+    """Compare a candidate run's report against a baseline run's report and gate the candidate."""
+    if correction not in _CORRECTION_METHODS:
+        typer.echo(f"error: --correction must be one of {sorted(_CORRECTION_METHODS)}")
+        raise typer.Exit(code=int(ExitCode.ERROR))
+
+    try:
+        baseline_run = load_run_report(baseline)
+        candidate_run = load_run_report(candidate)
+    except ValueError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        comparison = compare_runs(
+            baseline_run,
+            candidate_run,
+            alpha=alpha,
+            power_target=power_target,
+            b=bootstrap_samples,
+            seed=seed,
+            correction=correction,  # type: ignore[arg-type]
+        )
+    except ComparisonError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        policy = _load_policy_or_default(policy_path, candidate_run.project_id)
+    except (PolicySpecError, OSError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        gate = evaluate_gate(candidate_run, policy, comparison=comparison)
+    except PolicySpecError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    resolved_report_path = report_path or (output_dir / f"{candidate_run.id}.compare.report.json")
+    write_json_report(candidate_run, gate, resolved_report_path, comparison)
+
+    typer.echo(render_terminal_summary(candidate_run, gate, comparison))
+    typer.echo(f"\nreport: {resolved_report_path}")
+
+    raise typer.Exit(code=int(_exit_code_for_decision(gate)))
 
 
 def _print_certificate_summary(certificate: JudgeReliabilityCertificate) -> None:

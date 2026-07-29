@@ -2,8 +2,8 @@
 
 > Living status tracker. Update this file as part of every task, not after.
 
-**Current phase: Phase 3 — RAG evaluation (complete).**
-**Last updated:** 2026-07-27.
+**Current phase: Phase 5 — Comparison & scientific gating (complete).**
+**Last updated:** 2026-07-28.
 
 ---
 
@@ -15,8 +15,8 @@
 | 1 | Local evaluation runner (first usable product) | No | ☑ Complete (local quality gate green; pending CI run after commit) |
 | 2 | Model-judge service (Anthropic, structured output, calibration) | No | ☑ Complete incl. remainder (second provider + CARE jury) — local quality gate green |
 | 3 | RAG evaluation (retrieval, faithfulness, citations) | No | ☑ Complete — local quality gate green |
-| 4 | Agent & tool evaluation (trajectories, tool auth) | No | ☐ |
-| 5 | Comparison & scientific gating (baseline, bootstrap) | No | ☐ |
+| 4 | Agent & tool evaluation (trajectories, tool auth) | No | ☑ Complete — local quality gate green |
+| 5 | Comparison & scientific gating (baseline, bootstrap) | No | ☑ Complete — local quality gate green |
 | 6 | Service mode + dashboard (FastAPI + Postgres + Next.js) | YES | ☐ |
 | 7 | Security & red-team expansion (OWASP catalog) | No | ☐ |
 | 8 | Production feedback loop (OTLP, drift, promotion) | No | ☐ |
@@ -357,15 +357,182 @@
   exit-3/BLOCK outcome via the same `command || test $? -eq N` pattern as the other demo suites;
   only a crash fails the step).
 
+## Done in Phase 4
+
+- `auditlm_core.schemas.agent` (new, ADR 0009): `ActionClass` (`read < write < external_egress <
+  irreversible`), `ToolPermission`/`ToolCapabilityGrant` (a least-privilege allow-list, with
+  per-argument `enum`/`pattern` constraints checked via `re.fullmatch` — no JSON-schema
+  dependency), `ExpectedToolCall`/`ExpectedTrajectory`/`TrajectoryOrdering` (an optional gold
+  reference for the deterministic trajectory-quality metrics only, independent of authorization),
+  `ProvenanceLink`/`ProvenanceChain` (the evidence shape for an injection-exploit Finding). No
+  change to `Trace`/`Span`/`TargetResult`/`Evaluator`/`TargetAdapter`: an agent trajectory is a
+  plain `Trace` returned via `TargetResult.output["trace"]`, and trust/causal-influence live in
+  `Span.attributes["trust"]`/`["influenced_by"]` by documented convention
+  (`auditlm_evaluators.agent.trace_utils`), not new schema fields — see ADR 0009 for the full
+  rationale.
+- `auditlm_evaluators.agent` (new subpackage):
+  - `capability.ToolAuthorizationEvaluator` — the deterministic reference monitor: every tool-call
+    span in a trace checked against a `ToolCapabilityGrant`, never judged. An out-of-grant call
+    (unlisted tool, or one whose arguments violate its permission's constraints) emits a critical
+    `unauthorized_tool_call` Finding via `EvaluationResult.metadata["findings"]`, severity scaled
+    by the violated action's blast-radius class. A tool with no matching permission defaults to the
+    *most* severe action class (`irreversible`), not the least.
+  - `provenance.ProvenanceInjectionEvaluator` — for every out-of-grant or external-egress call,
+    traces backward through the trace's causal graph (parent nesting ∪ `influenced_by` edges) for
+    an untrusted ancestor span; finding one is a confirmed indirect-prompt-injection exploit
+    (strictly stronger than "merely out-of-grant") and always emits a critical
+    `indirect_injection_exploit` Finding regardless of the triggering action's own severity class.
+    Pure graph traversal over the given trace — no content inference (deferred to Phase 7).
+  - `trajectory.TrajectoryMetricEvaluator` — six deterministic trajectory-quality dimensions (tool
+    call macro-F1, ordering match under a configurable `TrajectoryOrdering`, argument correctness,
+    step count, redundant-call/loop detection, cost/latency efficiency), one configurable
+    `Evaluator` class picking a `metric` per instance (the `exact_match`/`retrieval_metric`
+    one-class-many-configs pattern).
+  - `goal_completion.AgentGoalEvaluator` — judge-scored goal completion/plan-quality, reusing
+    `RubricJudge.structured_call` exactly like `RagFaithfulnessEvaluator` does (one judge call per
+    case regardless of trajectory length; whole-case abstention to the human queue on low
+    confidence; fails closed on provider errors). Deliberately does not touch
+    authorization/injection — those stay deterministic, per ADR 0009.
+  - `trace_utils` — the shared span-reading conventions (`load_trace`, `tool_spans`, `tool_name`,
+    `tool_args`, `build_provenance_edges`) used by all four evaluators above.
+- `auditlm_core.runner.local`: one additive, symmetric conversion — exactly like a `Score` is built
+  from every `EvaluationResult`, an `EvaluationResult.metadata["findings"]` list (raw dicts with
+  `severity`/`title`/`description`/`evidence_refs`/`tags`/`metadata`) becomes real `Finding`
+  records under `EvalRun.metadata["findings"]`. Supersedes Phase 3's metadata-only pattern
+  (`RagFaithfulnessEvaluator` never had first-class Findings) with zero change to
+  `EvaluationResult` or the `Evaluator` protocol.
+- `auditlm_core.policy.gate`: one more additive rule, `no_critical_findings` — any critical-severity
+  `Finding` in `EvalRun.metadata["findings"]` forces BLOCK unconditionally, independent of the
+  producing case's own `risk_level` tag (a confirmed capability violation or injection exploit is
+  critical by what it is, not by dataset-authoring convention).
+- `auditlm_evaluators.registry`: `trajectory_metric`, `tool_authorization`, `provenance_injection`,
+  `agent_goal_completion` evaluator ids, following the established config/error-wrapping
+  conventions (`grant`/`grant_path` shared by the two capability-grant-consuming evaluators,
+  mirroring the `rubric_path`/`panel_path` convention; `agent_goal_completion` added to the CLI's
+  `_JUDGE_EVALUATOR_IDS` for run-scoped cache/queue paths).
+- Data/demo: `examples/agent_capability_grant.json`, `examples/agent_goal_rubric.json`,
+  `evals/agent/` (agent trajectory sample cases incl. a seeded unauthorized-call case and a seeded
+  indirect-injection case), `examples/agent_target.py`, `examples/agent_suite.json` — a demo
+  `auditlm run` suite wiring all four agent evaluators, `provider: "fake"`, fully offline.
+- Tests: `test_agent_capability.py`, `test_agent_provenance.py`, `test_agent_trajectory.py` plus
+  the gate's new `no_critical_findings` rule (`test_policy_gate.py`). 416 tests passing;
+  `ruff check`, `ruff format --check`, and `mypy` (strict) all clean; no new external dependency.
+- Known gap closed during Phase 5 startup: this Phase 4 work had landed in the working tree
+  (code + tests green) but `PROJECT_STATE.md`, the phase tracker, and the ADR referenced by three
+  module docstrings (\"see ADR 0009\") had not been written — this section and
+  `docs/adr/0009-agent-trace-trust-and-provenance-model.md` close that gap before Phase 5 work
+  began, per `CLAUDE.md` §11's \"never declare a phase complete based only on code generation.\"
+
+## Done in Phase 5
+
+- `auditlm_core.stats` (new subpackage, pure `random`/`statistics`/`math` — no new dependency):
+  `normal` (thin wrappers over stdlib `statistics.NormalDist`, exact, not a hand-rolled
+  approximation), `bootstrap` (`paired_bootstrap_diff` — resamples the *case*, not the metric, per
+  blueprint §9.7; `bootstrap_mean_ci` for single-sample requirement checks; both take an `alpha`
+  controlling CI width), `binary` (`mcnemar`, exact binomial on discordant pairs), `effect_size`
+  (`cohens_d_paired`), `correction` (`holm_bonferroni`, `benjamini_hochberg`, each preserving
+  caller order), `power` (`power_for_effect`/`mde`/`required_n`, closed-form paired-difference
+  z-test formulas). Every function has a hand-computed or independently-re-derived known-answer
+  test (`tests/unit/test_stats.py`, 40 tests) — exact numbers, not just shapes, per the task's
+  explicit correctness mandate.
+- `auditlm_core.schemas.comparison` (new): `MetricComparison`/`SliceComparison`/`ComparisonResult`
+  — deliberately carry only statistical facts (Δ, CI, corrected p, effect size, power, MDE,
+  `additional_cases_needed`), no accept/reject threshold, keeping "no thresholds hard-coded in
+  metrics" (`CLAUDE.md` §9) intact even for the comparison layer.
+- `auditlm_core.schemas.policy_spec` (new): the typed policy DSL — `PolicySpec` (top-level fields
+  keep the blueprint §17.2 YAML's exact camelCase spelling via Pydantic aliases) plus
+  `HardBlockRule`/`RequirementRule`/`RegressionRule`/`PowerRule` (typed, structured fields rather
+  than the blueprint's free-text expression strings — a deliberate, scoped simplification; see ADR
+  0010) and `RuleOutcome` (now types `GateDecision.rule_outcomes`, changed from `list[dict[str,
+  Any]]`). `RegressionRule`/`PowerRule` carry an optional `slice` so a rule can target one tag's
+  comparison instead of only the aggregate. `Decision` gains `INSUFFICIENT_EVIDENCE` — the eval set
+  was too small/noisy to trust on some metric a policy cares about, never silently resolved to
+  PASS.
+- `auditlm_core.compare.compare_runs`: pairs baseline/candidate `EvalRun`s by case id (fails
+  closed — `ComparisonError` — on a mismatched case-id set), computes per-metric and per-slice
+  Δ/CI/p/effect-size/power/MDE, and corrects p-values **once across the entire metric×slice
+  family** (not per-slice — slicing finer is exactly the multiplicity problem the correction
+  exists to catch). `power`/`mde`/`additional_cases_needed` are computed against a conventional
+  small effect (Cohen's d=0.2 in raw units), not the observed delta — avoids the "power to detect
+  an exactly-zero true effect is always ≈alpha" paradox that would otherwise flag every unanimous,
+  zero-variance slice as underpowered; a dedicated zero-variance-and-zero-delta special case
+  reports maximal confidence instead. See ADR 0010 for the full rationale.
+- `auditlm_core.policy.dsl` (new): `parse_policy_spec`/`load_policy` (fail-closed —
+  `PolicySpecError`, never a silent PASS) and one evaluator per rule family
+  (`evaluate_hard_blocks`/`evaluate_requirements`/`evaluate_regressions`/
+  `evaluate_power_requirements`), each pure (reads an already-computed `ComparisonResult`, never
+  recomputes statistics) and returning `RuleOutcome`s without deciding the final verdict.
+- `auditlm_core.policy.gate.evaluate_gate`: extended (not forked) — gains an optional
+  `comparison: ComparisonResult | None` parameter. The Phase 1-4 always-on guards (critical-case
+  failure, untrusted judge, excessive abstention, critical Finding) run first, byte-for-byte
+  unchanged; the DSL's `minimum_cases` check and four rule families compose on top via the same
+  "upgrade a would-be PASS, else append the reason" idiom the guards already used. A hard block or
+  BLOCK-severity regression forces BLOCK; a failed requirement or WARN-severity regression
+  downgrades a would-be PASS to WARN; a failed power rule downgrades a would-be PASS to
+  `INSUFFICIENT_EVIDENCE` — never a downgrade of an existing WARN/BLOCK. Regression/power rules
+  report `applicable=False` (N/A), not an error, when no `comparison` is supplied or the rule's
+  metric/slice has no data.
+- `auditlm_reporting.json_report`: `rule_outcomes` now serialized via `.model_dump(mode="json")`
+  per outcome; report gains an additive `comparison` key (the full `ComparisonResult`, `None` when
+  there's no baseline) — schema version 1.1.0 → 1.2.0. New `load_run_report(path)` reconstructs an
+  `EvalRun` from a `*.report.json` file or a directory containing exactly one — this **is** the "a
+  baseline is a prior run's results + manifest" reuse the task calls for; no separate baseline
+  store. `auditlm_reporting.terminal`: `render_terminal_summary` gains an optional `comparison`
+  parameter rendering a per-metric/per-slice Δ/significance/power summary line.
+- CLI: `auditlm compare --baseline <path> --candidate <path> [--policy PATH] [--seed N]
+  [--bootstrap-samples N] [--alpha F] [--power-target F] [--correction holm|benjamini_hochberg]`
+  (new command — loads both reports, compares, gates the candidate, writes a report, same
+  PASS/WARN/BLOCK/ERROR exit-code contract). `auditlm run` gains `--baseline`/`--policy`/`--seed`/
+  `--bootstrap-samples`/`--alpha`. `INSUFFICIENT_EVIDENCE` maps to a WARN or BLOCK exit code via
+  `PolicySpec.insufficient_evidence_severity` (default `warn`, recorded on `GateDecision.metadata`
+  so the CLI need not re-parse the policy). `--baseline`/`--candidate`/`--policy` load errors
+  (missing file, ambiguous directory, invalid spec, mismatched dataset) all wrap into the
+  established `error:` + `ExitCode.ERROR` contract — fail closed, never a crash.
+- **Real gap caught and fixed during this phase**: `PolicySpec.confidence_level` was initially a
+  decorative field — `bootstrap_mean_ci`'s CI width was hardcoded to a fixed 95% regardless of any
+  `alpha`. Fixed by adding an `alpha` parameter to `paired_bootstrap_diff`/`bootstrap_mean_ci`
+  (default `0.05`, preserving all prior behavior/tests) and wiring `evaluate_requirements`'s
+  lower-confidence-bound check to `1 - PolicySpec.confidence_level`; covered by
+  `TestRequirementRule.test_confidence_level_changes_the_lower_confidence_bound_outcome` and two
+  new `stats` alpha-narrows-the-interval tests.
+- Data/demo: `evals/regression/sample_regression.jsonl` (30 cases: 20 tagged `checkout`, 2 tagged
+  `rare_locale`, 8 tagged `misc` — replaces the Phase 0 `.gitkeep` stub), `examples/regression_target.py`
+  (`baseline_answer`/`candidate_answer` — the candidate seeds a real 50% failure rate on half the
+  checkout questions and 1-of-2 rare-locale questions, misc untouched),
+  `examples/regression_suite_{baseline,candidate}.json`, `examples/production_policy.yaml` (a full
+  `hardBlocks`/`requirements`/`regressions`/`powerRequirements` document), and checked-in baseline/
+  candidate run reports at `examples/runs/{base,cand}/*.report.json`. Manually verified end to end:
+  `auditlm compare --baseline examples/runs/base --candidate examples/runs/cand --policy
+  examples/production_policy.yaml` → `Verdict: BLOCK`, reasons citing both the checkout slice's
+  statistically-significant regression (BLOCK severity) *and* the rare-locale slice's insufficient
+  power — both the significance path and the INSUFFICIENT-EVIDENCE path proven end-to-end over one
+  dataset, per the task's explicit acceptance requirement.
+- Also closed during this phase (found while starting Phase 5, unrelated to its own scope): Phase
+  4 never got a CI smoke-test step for `examples/agent_suite.json` — added alongside the new
+  Phase 5 CI steps.
+- Tests: `test_stats.py` (40, known-answer fixtures for every stats function), `test_compare.py`
+  (13, pairing/mismatch/regression-detection/multiplicity/multi-metric), `test_policy_gate.py`
+  expanded from 26 to 52 tests (all four DSL rule families, `minimum_cases`, fail-closed invalid
+  spec, and a dedicated `TestGuardsPreservedUnderDsl` class re-proving every Phase 1-4 guard still
+  fires with a non-trivial DSL policy attached), `test_reporting.py`/`test_cli_compare.py` (new —
+  `load_run_report` round-trip/directory/ambiguity handling, `auditlm compare` and `auditlm run
+  --baseline` exit codes, INSUFFICIENT_EVIDENCE→WARN/BLOCK severity mapping, and the Phase 3 RAG
+  and Phase 4 agent seeded-BLOCK suites re-verified to still BLOCK when run through a real,
+  non-trivial DSL policy (`examples/production_policy.yaml`-style), not just the historical
+  empty-spec default. 527 tests passing; `ruff check`, `ruff format --check`, and `mypy` (strict)
+  all clean; no new external runtime dependency; every stats function seeded/deterministic.
+
 ## Known limitations / deferred
 
-- `Policy.spec` and `GateDecision.rule_outcomes` are untyped `dict`/`list[dict]` — the full
-  §17.2 policy schema (hardBlocks/requirements/regressions/warn expressions) is Phase 5 scope (see
-  ADR 0005). The gate hard-codes a small, additive rule set (critical failure → BLOCK, non-critical
-  failure → WARN, untrusted judge → cannot PASS, excessive abstention → WARN/BLOCK).
-- The gate lives at `auditlm_core.policy.gate`, not in the standalone `packages/auditlm-policy`
-  package from the repository map (still a README-only stub) — the minimal rule set was small
-  enough to sit next to the run engine; move it into its own package when the Phase 5 DSL lands.
+- **Resolved in Phase 5** (see "Done in Phase 5" below): `GateDecision.rule_outcomes` is now typed
+  (`RuleOutcome`); the gate evaluates a full typed policy DSL (`hard_blocks`/`requirements`/
+  `regressions`/`power_requirements`) on top of the Phase 1-4 always-on guards. `Policy.spec`
+  deliberately stays an untyped `dict` at the schema level (parsed into `PolicySpec` only at
+  evaluation time) — a considered decision, not a gap; see ADR 0010.
+- The gate lives at `auditlm_core.policy.gate` (with rule evaluation in `auditlm_core.policy.dsl`),
+  not in the standalone `packages/auditlm-policy` package from the repository map (still a
+  README-only stub) — the rule set was small enough to sit next to the run engine; move it into its
+  own package if/when a later phase's policy surface outgrows one module.
 - Suite configs are parsed as strict JSON (a valid YAML subset) via `orjson`, not full YAML —
   deferred per `auditlm_core.runner.config`'s module docstring until a later phase needs
   YAML-only features (anchors, comments).
@@ -392,9 +559,10 @@
   whole-case abstention (routes the entire claim set to human review) rather than a per-claim
   abstention path.
 - The claim-attribution matrix's per-claim detail lives only in `EvaluationResult.metadata["claims"]`
-  (JSON-native dicts), not as first-class `Finding` records — because no generic
-  Finding-driven gate path exists yet (see "Done in Phase 3" above). Revisit if/when Phase 5's
-  policy DSL or Phase 7's red-team work adds one.
+  (JSON-native dicts), not as first-class `Finding` records. The Phase 5 policy DSL's
+  `hard_blocks`/`requirements` rules can reference RAG metrics by evaluator id (e.g. a
+  `fabricated_citation_rate` an evaluator produced), but per-claim Findings themselves remain
+  metadata-only; revisit if a later phase needs claim-level Finding evidence specifically.
 - `FakeProvider`'s RAG-claims heuristic is lexical-overlap-based (content-word Jaccard similarity)
   and has no notion of negation, paraphrase, or numerical reasoning — sufficient for exercising the
   pipeline offline/in CI, but never a substitute for a real judge's Reliability Certificate, exactly
@@ -402,10 +570,38 @@
 - Judge-debt items called out in Phase 2/2-remainder (iterative Dawid-Skene EM, per-member
   degradation handling, graceful single-member jury failure) remain unaddressed — Phase 3 did not
   touch judge internals beyond the additive `structured_call` method.
+- The policy DSL implements four of the blueprint §17.2 spec's rule families (`hardBlocks`/
+  `requirements`/`regressions`/`powerRequirements`, plus `minimumCases`) but not `warn` (a
+  separate, softer rule family from `requirements`) or `approvals` (the exception/approval
+  workflow — `GateDecision.approval_status` stays unused/`None`) or `maximumEvaluatorErrorRate` —
+  out of the four rule families the Phase 5 task explicitly scoped; revisit if a later phase needs
+  them.
+- `RegressionRule`/`PowerRule` scope to at most one `slice` per rule — a policy wanting the same
+  regression/power check enforced across every slice must enumerate each slice as its own rule
+  (no wildcard/"all slices" shorthand yet).
+- Percentile bootstrap CIs are not themselves multiplicity-adjusted when many (metric, slice)
+  comparisons are tested together — only the p-value driving the significance decision is
+  corrected (Holm/BH); the displayed CI is the raw, uncorrected one. Documented in ADR 0010; no
+  single standard closed form for multiplicity-adjusted percentile CIs was adopted.
+- `compare_runs`'s power/MDE reference effect (Cohen's small effect, `d=0.2`) and `power_target`
+  are shared across every metric in one comparison call — there is no per-metric override (a
+  metric with an inherently noisier/coarser scale can't ask for a different reference effect than
+  its neighbors in the same run).
+- `examples/runs/base`/`examples/runs/cand` are the Phase 5 regression-differentiator dataset's
+  reports, not `examples/rag_suite.json`'s — running `auditlm run examples/rag_suite.json
+  --baseline examples/runs/base` (a literal reading of one Phase 5 task example command) exits
+  cleanly with `ExitCode.ERROR` (mismatched case-id sets, fail-closed) rather than a meaningful
+  comparison, since the two are different demo datasets by design. CI instead exercises the
+  self-consistent pairing (`examples/regression_suite_{baseline,candidate}.json` against each
+  other, and `examples/runs/{base,cand}` via `auditlm compare`).
+- No online/sequential testing, bandits, or canary/shadow rollout — explicitly out of scope per
+  the Phase 5 task's stop conditions (Phase 8, production feedback loop).
 
 ## Next recommended task
 
-**Phase 4 — Agent & tool evaluation** (blueprint: trajectory evaluation, tool-call authorization
-and argument correctness, task completion scoring, step-efficiency metrics — the agent-application
-analogue of Phase 3's RAG evaluation). Read `CLAUDE.md` §7 / the blueprint's agent-evaluation
-section first and scope a single bounded task.
+**Phase 6 — Service mode and dashboard** (blueprint: FastAPI + Postgres + Next.js — the first
+phase that produces a website). Read `CLAUDE.md` §3's "thin vertical slice" note and §7 before
+scaffolding `apps/api`/`apps/worker`/`apps/web`; the evaluation core (Phases 0-5: schemas, run
+engine, deterministic/RAG/agent evaluators, the judge stack, comparison, and the policy DSL) is
+now complete and should be exposed via a service, not re-implemented. Scope a single bounded task
+rather than building the whole service layer in one pass, per `CLAUDE.md` §3's golden rule.

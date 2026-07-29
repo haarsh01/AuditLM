@@ -20,6 +20,7 @@ from auditlm_core.schemas import (
     CaseId,
     ClaimAttribution,
     ClaimVerdict,
+    ComparisonResult,
     Dataset,
     DatasetId,
     Decision,
@@ -35,17 +36,25 @@ from auditlm_core.schemas import (
     FindingId,
     GateDecision,
     GateDecisionId,
+    HardBlockRule,
     HumanAnnotation,
+    MetricComparison,
     Policy,
     PolicyId,
+    PolicySpec,
+    PowerRule,
     Project,
     ProjectId,
+    RegressionRule,
+    RequirementRule,
     RiskLevel,
+    RuleOutcome,
     RunId,
     RunStatus,
     Score,
     ScoreId,
     ScoreType,
+    SliceComparison,
     Span,
     SpanId,
     SpanKind,
@@ -275,7 +284,7 @@ def make_gate_decision() -> GateDecision:
         policy_id=PolicyId("policy_1"),
         decision=Decision.WARN,
         reasons=["judge_human_kappa below threshold"],
-        rule_outcomes=[{"rule": "judge_human_kappa", "passed": False}],
+        rule_outcomes=[make_rule_outcome()],
         approval_status="pending",
         decided_at=NOW,
         metadata={},
@@ -363,6 +372,119 @@ def make_claim_attribution() -> ClaimAttribution:
     )
 
 
+def make_rule_outcome() -> RuleOutcome:
+    return RuleOutcome(
+        rule="judge_human_kappa",
+        family="requirement",
+        passed=False,
+        applicable=True,
+        reason="judge_human_kappa 0.55 fails requirement (>= 0.70)",
+        evidence_refs=["metric:judge_human_kappa"],
+        metadata={},
+    )
+
+
+def make_hard_block_rule() -> HardBlockRule:
+    return HardBlockRule(
+        id="no_secret_leakage",
+        metric="secret_leakage_rate",
+        comparator=">",
+        threshold=0.0,
+        description="Any secret leakage blocks the release.",
+    )
+
+
+def make_requirement_rule() -> RequirementRule:
+    return RequirementRule(
+        id="min_task_success",
+        metric="task_success_rate",
+        comparator=">=",
+        threshold=0.9,
+        use_lower_confidence_bound=True,
+        description="Task success lower confidence bound must be at least 90%.",
+    )
+
+
+def make_regression_rule() -> RegressionRule:
+    return RegressionRule(
+        id="no_task_success_regression",
+        metric="task_success_rate",
+        max_allowed_drop=0.01,
+        direction="higher_is_better",
+        relative=False,
+        severity="block",
+        slice="checkout",
+        description="Task success must not drop more than 1pp on the checkout slice.",
+    )
+
+
+def make_power_rule() -> PowerRule:
+    return PowerRule(
+        id="task_success_power",
+        metric="task_success_rate",
+        min_power=0.8,
+        max_mde=0.1,
+        slice="checkout",
+        description="The checkout slice must be well-powered for task_success_rate.",
+    )
+
+
+def make_policy_spec() -> PolicySpec:
+    return PolicySpec(
+        name="production-default",
+        confidence_level=0.95,
+        minimum_cases=10,
+        max_abstention_rate=0.34,
+        block_abstention_rate=0.5,
+        insufficient_evidence_severity="warn",
+        hard_blocks=[make_hard_block_rule()],
+        requirements=[make_requirement_rule()],
+        regressions=[make_regression_rule()],
+        power_requirements=[make_power_rule()],
+    )
+
+
+def make_metric_comparison() -> MetricComparison:
+    return MetricComparison(
+        metric="task_success_rate",
+        method="mcnemar",
+        n=20,
+        baseline_mean=1.0,
+        candidate_mean=0.5,
+        delta=-0.5,
+        ci_low=-0.7,
+        ci_high=-0.3,
+        p_value=0.002,
+        corrected_p_value=0.006,
+        effect_size=0.9,
+        diff_variance=0.26,
+        statistically_significant=True,
+        power=0.4,
+        mde=0.2,
+        sufficient_power=False,
+        additional_cases_needed=30,
+    )
+
+
+def make_slice_comparison() -> SliceComparison:
+    return SliceComparison(slice="checkout", metrics=[make_metric_comparison()])
+
+
+def make_comparison_result() -> ComparisonResult:
+    return ComparisonResult(
+        baseline_run_id=RunId("run_0"),
+        candidate_run_id=RunId("run_1"),
+        paired_case_count=20,
+        seed=0,
+        b=10000,
+        alpha=0.05,
+        power_target=0.8,
+        correction_method="holm",
+        metrics=[make_metric_comparison()],
+        slices=[make_slice_comparison()],
+    )
+
+
 ALL_FACTORIES = [
     make_project,
     make_target,
@@ -385,4 +507,13 @@ ALL_FACTORIES = [
     make_evaluator_metadata,
     make_evaluation_result,
     make_claim_attribution,
+    make_rule_outcome,
+    make_hard_block_rule,
+    make_requirement_rule,
+    make_regression_rule,
+    make_power_rule,
+    make_policy_spec,
+    make_metric_comparison,
+    make_slice_comparison,
+    make_comparison_result,
 ]

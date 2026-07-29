@@ -34,6 +34,7 @@ from auditlm_core.schemas.ids import (
     TargetId,
     TraceId,
 )
+from auditlm_core.schemas.policy_spec import RuleOutcome
 
 
 class Project(AuditLMModel):
@@ -218,14 +219,16 @@ class Policy(AuditLMModel):
 
 
 class GateDecision(AuditLMModel):
-    """PASS/WARN/BLOCK outcome for a run, with reasons and per-rule outcomes."""
+    """PASS/WARN/BLOCK/INSUFFICIENT_EVIDENCE outcome for a run, with reasons and per-rule
+    outcomes. ``rule_outcomes`` is typed (``RuleOutcome``, Phase 5) — every rule's outcome is
+    persisted, not only the ones that changed the final decision (blueprint §17.3 step 9)."""
 
     id: GateDecisionId
     run_id: RunId
     policy_id: PolicyId
     decision: Decision
     reasons: list[str] = Field(default_factory=list)
-    rule_outcomes: list[dict[str, Any]] = Field(default_factory=list)
+    rule_outcomes: list[RuleOutcome] = Field(default_factory=list)
     approval_status: str | None = None
     decided_at: datetime
     metadata: dict[str, Any] = Field(default_factory=dict)

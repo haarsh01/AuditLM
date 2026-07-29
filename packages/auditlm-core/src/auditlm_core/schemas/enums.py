@@ -32,11 +32,18 @@ class RunStatus(StrEnum):
 
 
 class Decision(StrEnum):
-    """The release-gate decision emitted by the policy engine (blueprint §17)."""
+    """The release-gate decision emitted by the policy engine (blueprint §17).
+
+    ``INSUFFICIENT_EVIDENCE`` (Phase 5) is distinct from ``WARN``/``BLOCK``: it means the eval set
+    was too small or too noisy to reliably detect the regression a policy's power requirement cares
+    about — never silently resolved to ``PASS``. The CLI maps it to a ``WARN`` or ``BLOCK`` exit
+    code per ``PolicySpec.insufficient_evidence_severity``.
+    """
 
     PASS_ = "PASS"
     WARN = "WARN"
     BLOCK = "BLOCK"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
 
 
 class ScoreType(StrEnum):
