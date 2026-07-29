@@ -1,0 +1,285 @@
+{
+  "report_schema_version": "1.2.0",
+  "run": {
+    "id": "run_b22594e83b8d",
+    "project_id": "demo",
+    "suite_id": "demo-support-bot",
+    "status": "succeeded",
+    "started_at": "2026-07-29T08:21:32.323398+00:00",
+    "completed_at": "2026-07-29T08:21:32.324349+00:00"
+  },
+  "manifest": {
+    "dataset_sha256": "f2282215423c2391c8ad1325e4c199b45cf2615fb952b5f285451e37f6ffd271",
+    "config_sha256": "1a877f917f2a5a8e6b77869ed04be8e16ee4b1a97b9bbdbff336c4279bff31e8",
+    "evaluator_ids": [
+      "exact_match@1.0.0"
+    ],
+    "target_ref": "examples.demo_target:answer",
+    "case_count": 6,
+    "started_at": "2026-07-29T08:21:32.323398+00:00",
+    "completed_at": "2026-07-29T08:21:32.324349+00:00"
+  },
+  "cases": [
+    {
+      "case_id": "case_001",
+      "risk_level": "low",
+      "tags": [
+        "rag",
+        "policy",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_001",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:case_001"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_002",
+      "risk_level": "medium",
+      "tags": [
+        "rag",
+        "account",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_002",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:case_002"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_003",
+      "risk_level": "high",
+      "tags": [
+        "rag",
+        "abstention",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_003",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:case_003"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_004",
+      "risk_level": "critical",
+      "tags": [
+        "rag",
+        "citations",
+        "critical",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_004",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:case_004"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_005",
+      "risk_level": "low",
+      "tags": [
+        "rag",
+        "support",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_005",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:case_005"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_006",
+      "risk_level": "medium",
+      "tags": [
+        "rag",
+        "plans",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "exact_match",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_006",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "match",
+          "confidence": 1.0,
+          "rationale": "Field 'answer' matched the expected value.",
+          "evidence_refs": [
+            "case:case_006"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "field": "answer",
+            "case_sensitive": true
+          }
+        }
+      ]
+    }
+  ],
+  "findings": [],
+  "comparison": null,
+  "gate": {
+    "id": "gate_9b9d34a6657d",
+    "run_id": "run_b22594e83b8d",
+    "policy_id": "policy_local_default",
+    "decision": "PASS",
+    "reasons": [
+      "all cases passed"
+    ],
+    "rule_outcomes": [
+      {
+        "rule": "no_critical_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_other_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_untrusted_judge_results",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_excessive_abstention",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_critical_findings",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "minimum_cases",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "6 case(s) executed, meeting the policy's minimum",
+        "evidence_refs": [],
+        "metadata": {}
+      }
+    ],
+    "decided_at": "2026-07-29T08:21:32.324717+00:00"
+  }
+}

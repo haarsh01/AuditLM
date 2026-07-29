@@ -7,6 +7,13 @@ from auditlm_reporting.json_report import (
     build_report_document,
     write_json_report,
 )
+from auditlm_reporting.schema import (
+    ReportCase,
+    ReportDocument,
+    ReportGate,
+    ReportManifest,
+    ReportRun,
+)
 from auditlm_reporting.terminal import render_terminal_summary
 
 __all__ = [
@@ -14,4 +21,9 @@ __all__ = [
     "build_report_document",
     "write_json_report",
     "render_terminal_summary",
+    "ReportCase",
+    "ReportDocument",
+    "ReportGate",
+    "ReportManifest",
+    "ReportRun",
 ]

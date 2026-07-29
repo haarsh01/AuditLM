@@ -1,0 +1,58 @@
+{
+  "additionalProperties": false,
+  "description": "A human-provided label with reviewer, rubric version, and confidence.",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "subject_id": {
+      "title": "Subject Id",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+    },
+    "rubric_version": {
+      "title": "Rubric Version",
+      "type": "string"
+    },
+    "confidence": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confidence"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "subject_id",
+    "label",
+    "reviewer",
+    "rubric_version",
+    "created_at"
+  ],
+  "title": "HumanAnnotation",
+  "type": "object"
+}

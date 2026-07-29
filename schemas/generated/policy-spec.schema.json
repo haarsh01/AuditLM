@@ -1,0 +1,294 @@
+{
+  "$defs": {
+    "HardBlockRule": {
+      "additionalProperties": false,
+      "description": "Unconditional BLOCK if ``metric``'s aggregate value crosses ``threshold`` \u2014 evaluated\nagainst the candidate (or single) run alone, regardless of statistical significance. For the\nalways-critical cases already covered unconditionally (any critical ``Finding``, an untrusted\njudge, excessive abstention), see the gate's always-on guards; this rule family is for\npolicy-specific absolute metric ceilings/floors (e.g. ``secret_leakage_rate > 0``).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "comparator": {
+          "enum": [
+            ">",
+            ">=",
+            "<",
+            "<=",
+            "==",
+            "!="
+          ],
+          "title": "Comparator",
+          "type": "string"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "metric",
+        "comparator",
+        "threshold"
+      ],
+      "title": "HardBlockRule",
+      "type": "object"
+    },
+    "PowerRule": {
+      "additionalProperties": false,
+      "description": "The Phase 5 differentiator: ``metric`` (overall, or restricted to one ``slice``) must have\nbeen measured with at least ``min_power`` (against a conventional small real effect \u2014 see\n``auditlm_core.compare``) and, if set, an MDE no larger than ``max_mde`` \u2014 otherwise the gate\nresolves to ``INSUFFICIENT_EVIDENCE`` rather than PASS. Scoping a rule to a specific ``slice``\nis how a thin/high-risk slice's evidence gap can't be hidden behind a well-powered aggregate\n(blueprint \u00a726 Phase 5, \"severe slice failure cannot be hidden by aggregate mean\"). N/A (no\nbaseline) when no ``ComparisonResult`` is supplied to the gate.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "min_power": {
+          "default": 0.8,
+          "title": "Min Power",
+          "type": "number"
+        },
+        "max_mde": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Mde"
+        },
+        "slice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slice"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "metric"
+      ],
+      "title": "PowerRule",
+      "type": "object"
+    },
+    "RegressionRule": {
+      "additionalProperties": false,
+      "description": "Candidate must not fall more than ``max_allowed_drop`` below baseline on ``metric``,\n**requiring both statistical and practical significance** (\u00a70/\u00a71): a corrected p-value below\nthe comparison's ``alpha`` AND a drop at least as large as ``max_allowed_drop``. N/A (no\nbaseline) when no ``ComparisonResult`` is supplied to the gate.\n\n``direction`` says which way is \"worse\": ``higher_is_better`` (default; e.g. task_success_rate)\nreads a drop as ``candidate - baseline <= -max_allowed_drop``; ``lower_is_better`` (e.g. cost,\nlatency) reads it as ``candidate - baseline >= max_allowed_drop``. ``relative``, when set,\ninterprets ``max_allowed_drop`` as a fraction of the baseline value rather than an absolute\ndelta (the blueprint's ``relativeChange`` shape). ``slice``, when set, checks that tag's\nper-slice comparison instead of the overall metric \u2014 so a regression confined to one risk\nslice can't hide behind an unaffected aggregate mean.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "max_allowed_drop": {
+          "title": "Max Allowed Drop",
+          "type": "number"
+        },
+        "direction": {
+          "default": "higher_is_better",
+          "enum": [
+            "higher_is_better",
+            "lower_is_better"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "relative": {
+          "default": false,
+          "title": "Relative",
+          "type": "boolean"
+        },
+        "severity": {
+          "default": "warn",
+          "enum": [
+            "warn",
+            "block"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "slice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slice"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "metric",
+        "max_allowed_drop"
+      ],
+      "title": "RegressionRule",
+      "type": "object"
+    },
+    "RequirementRule": {
+      "additionalProperties": false,
+      "description": "An absolute requirement on the run under test: ``metric``'s mean (or, when\n``use_lower_confidence_bound``, the bootstrap lower confidence bound of its mean) must satisfy\n``comparator threshold``. Applies with or without a baseline.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "comparator": {
+          "enum": [
+            ">",
+            ">=",
+            "<",
+            "<=",
+            "==",
+            "!="
+          ],
+          "title": "Comparator",
+          "type": "string"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        },
+        "use_lower_confidence_bound": {
+          "default": false,
+          "title": "Use Lower Confidence Bound",
+          "type": "boolean"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "metric",
+        "comparator",
+        "threshold"
+      ],
+      "title": "RequirementRule",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A ``ReleasePolicy`` document (blueprint \u00a717.2). See the module docstring for the\ntyped-vs-free-text-expression rule-family design choice.",
+  "properties": {
+    "apiVersion": {
+      "default": "auditlm.dev/v1alpha1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "ReleasePolicy",
+      "default": "ReleasePolicy",
+      "title": "Kind",
+      "type": "string"
+    },
+    "name": {
+      "default": "unnamed-policy",
+      "title": "Name",
+      "type": "string"
+    },
+    "confidenceLevel": {
+      "default": 0.95,
+      "description": "1 - alpha for this policy's own requirement lower-confidence-bound checks (auditlm_core.policy.dsl.evaluate_requirements). Comparison significance for regressions/power rules instead uses whatever alpha the comparison itself was computed with (auditlm compare's own --alpha), since that comparison may be shared across several policies.",
+      "title": "Confidencelevel",
+      "type": "number"
+    },
+    "minimumCases": {
+      "default": 0,
+      "title": "Minimumcases",
+      "type": "integer"
+    },
+    "max_abstention_rate": {
+      "default": 0.34,
+      "title": "Max Abstention Rate",
+      "type": "number"
+    },
+    "block_abstention_rate": {
+      "default": 0.5,
+      "title": "Block Abstention Rate",
+      "type": "number"
+    },
+    "insufficient_evidence_severity": {
+      "default": "warn",
+      "enum": [
+        "warn",
+        "block"
+      ],
+      "title": "Insufficient Evidence Severity",
+      "type": "string"
+    },
+    "hardBlocks": {
+      "items": {
+        "$ref": "#/$defs/HardBlockRule"
+      },
+      "title": "Hardblocks",
+      "type": "array"
+    },
+    "requirements": {
+      "items": {
+        "$ref": "#/$defs/RequirementRule"
+      },
+      "title": "Requirements",
+      "type": "array"
+    },
+    "regressions": {
+      "items": {
+        "$ref": "#/$defs/RegressionRule"
+      },
+      "title": "Regressions",
+      "type": "array"
+    },
+    "powerRequirements": {
+      "items": {
+        "$ref": "#/$defs/PowerRule"
+      },
+      "title": "Powerrequirements",
+      "type": "array"
+    }
+  },
+  "title": "PolicySpec",
+  "type": "object"
+}

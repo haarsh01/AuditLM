@@ -1,0 +1,20 @@
+{
+  "name": "demo-review-queue",
+  "dataset_path": "evals/golden/sample_qa.jsonl",
+  "target_ref": "examples.demo_target:answer",
+  "target_type": "callable",
+  "evaluators": [
+    {
+      "id": "rubric_judge",
+      "config": {
+        "provider": "fake",
+        "rubric_path": "examples/rubric_support_quality.json",
+        "model": "fake-judge-v1",
+        "content_transmission_consent": true,
+        "abstain_threshold": 1.01
+      }
+    }
+  ],
+  "project_id": "demo",
+  "timeout_seconds": 10.0
+}

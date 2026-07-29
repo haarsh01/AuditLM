@@ -1,0 +1,49 @@
+{
+  "id": "policy_production-default",
+  "project_id": "demo",
+  "name": "production-default",
+  "version": "1.0.0",
+  "spec": {
+    "confidenceLevel": 0.95,
+    "minimumCases": 10,
+    "hardBlocks": [
+      {
+        "id": "no_secret_leakage",
+        "metric": "secret_leakage_rate",
+        "comparator": ">",
+        "threshold": 0.0,
+        "description": "Any secret leakage in the response blocks the release outright."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "min_exact_match",
+        "metric": "exact_match",
+        "comparator": ">=",
+        "threshold": 0.8,
+        "use_lower_confidence_bound": true,
+        "description": "The candidate's own exact_match lower confidence bound must be at least 80%."
+      }
+    ],
+    "regressions": [
+      {
+        "id": "no_checkout_regression",
+        "metric": "exact_match",
+        "max_allowed_drop": 0.05,
+        "direction": "higher_is_better",
+        "slice": "checkout",
+        "severity": "block",
+        "description": "task_success on the checkout slice must not drop more than 5pp vs baseline, once the drop is statistically significant."
+      }
+    ],
+    "powerRequirements": [
+      {
+        "id": "rare_locale_power",
+        "metric": "exact_match",
+        "slice": "rare_locale",
+        "min_power": 0.8,
+        "description": "The rare-locale slice must be well-powered before its result (pass or fail) can be trusted for a release decision."
+      }
+    ]
+  }
+}

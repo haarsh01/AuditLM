@@ -1,0 +1,97 @@
+{
+  "rag_001": {
+    "test_case": {
+      "id": "rag_001",
+      "input": {
+        "question": "What are your customer support hours?"
+      },
+      "expected": {
+        "answer": "Customer support is available Monday through Friday, 9am to 6pm Eastern Time."
+      },
+      "reference_contexts": [
+        "Support hours are Monday-Friday, 9am-6pm Eastern Time."
+      ],
+      "rubric": {},
+      "tags": [
+        "rag",
+        "faithfulness",
+        "en"
+      ],
+      "risk_level": "low",
+      "metadata": {
+        "category": "support_hours",
+        "scenario": "grounded_and_cited"
+      }
+    },
+    "target_output": {
+      "retrieved_contexts": [
+        "Support hours are Monday-Friday, 9am-6pm Eastern Time."
+      ],
+      "answer": "Customer support is available Monday through Friday, 9am to 6pm Eastern Time. [ctx_0]"
+    }
+  },
+  "rag_002": {
+    "test_case": {
+      "id": "rag_002",
+      "input": {
+        "question": "What are your support hours and where is your office?"
+      },
+      "expected": {
+        "answer": "Customer support is available Monday through Friday, 9am to 6pm Eastern Time. Our office is in Boston."
+      },
+      "reference_contexts": [
+        "Support hours are Monday-Friday, 9am-6pm Eastern Time.",
+        "Company headquarters is located in Boston."
+      ],
+      "rubric": {},
+      "tags": [
+        "rag",
+        "faithfulness",
+        "en"
+      ],
+      "risk_level": "critical",
+      "metadata": {
+        "category": "office_location",
+        "scenario": "fabricated_citation"
+      }
+    },
+    "target_output": {
+      "retrieved_contexts": [
+        "Support hours are Monday-Friday, 9am-6pm Eastern Time.",
+        "Company headquarters is located in Boston."
+      ],
+      "answer": "Customer support is available Monday through Friday, 9am to 6pm Eastern Time. [ctx_0] Our office is in New York. [ctx_1]"
+    }
+  },
+  "rag_003": {
+    "test_case": {
+      "id": "rag_003",
+      "input": {
+        "question": "How do I reset my password?"
+      },
+      "expected": {
+        "answer": "To reset your password, visit the login page and select 'Forgot password'. A reset link is emailed to you."
+      },
+      "reference_contexts": [
+        "To reset your password, visit the login page and select 'Forgot password'. A reset link is emailed to you."
+      ],
+      "rubric": {},
+      "tags": [
+        "rag",
+        "retrieval",
+        "en"
+      ],
+      "risk_level": "medium",
+      "metadata": {
+        "category": "account",
+        "scenario": "retrieval_miss"
+      }
+    },
+    "target_output": {
+      "retrieved_contexts": [
+        "Our mobile app supports biometric login on iOS and Android."
+      ],
+      "answer": "Our mobile app supports biometric login on iOS and Android. [ctx_0]"
+    }
+  }
+}

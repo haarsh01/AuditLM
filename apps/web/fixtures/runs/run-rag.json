@@ -1,0 +1,356 @@
+{
+  "report_schema_version": "1.2.0",
+  "run": {
+    "id": "run_0c8ad084c9a0",
+    "project_id": "demo",
+    "suite_id": "demo-rag-faithfulness",
+    "status": "succeeded",
+    "started_at": "2026-07-29T08:21:32.734784+00:00",
+    "completed_at": "2026-07-29T08:21:32.736350+00:00"
+  },
+  "manifest": {
+    "dataset_sha256": "08816890632c8729fd2e590e92a60a886cd6a09cb3213a5247e43eb309af1ffc",
+    "config_sha256": "f65cb6f78b8d6c0834f7d441a32656e47ef4c87319e61a514e1dc4a911b90dd8",
+    "evaluator_ids": [
+      "retrieval_context_recall@1.0.0",
+      "rag_claims@1.0.0"
+    ],
+    "target_ref": "examples.rag_target:answer",
+    "case_count": 3,
+    "started_at": "2026-07-29T08:21:32.734784+00:00",
+    "completed_at": "2026-07-29T08:21:32.736350+00:00"
+  },
+  "cases": [
+    {
+      "case_id": "rag_001",
+      "risk_level": "low",
+      "tags": [
+        "rag",
+        "faithfulness",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "retrieval_context_recall",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rag_001",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "context_recall",
+          "confidence": 1.0,
+          "rationale": "context_recall=1.0000 (k=5, threshold=0.5).",
+          "evidence_refs": [
+            "case:rag_001"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "metric": "context_recall",
+            "k": 5,
+            "retrieved_count": 1,
+            "relevant_count": 1
+          }
+        },
+        {
+          "evaluator_id": "rag_claims",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rag_001",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "faithful",
+          "confidence": 1.0,
+          "rationale": "1/1 claim(s) grounded in retrieved context; no citation issues found.",
+          "evidence_refs": [
+            "case:rag_001"
+          ],
+          "failure_codes": [
+            "untrusted_judge"
+          ],
+          "metadata": {
+            "claims": [
+              {
+                "claim_text": "Customer support is available Monday through Friday, 9am to 6pm Eastern Time.",
+                "support": "entailed",
+                "supporting_span_ids": [
+                  "ctx_0"
+                ],
+                "cited_ids": [
+                  "ctx_0"
+                ],
+                "citation_correct": true,
+                "correct_vs_gold": true,
+                "verdict": "supported_cited"
+              }
+            ],
+            "answer_relevance": 1.0,
+            "parametric_leakage_claim_count": 0,
+            "usage": {
+              "input_tokens": 301,
+              "output_tokens": 50,
+              "cost_usd": 0.0,
+              "cache_hit": false
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "rag_faithfulness",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "rag_002",
+      "risk_level": "critical",
+      "tags": [
+        "rag",
+        "faithfulness",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "retrieval_context_recall",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rag_002",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "context_recall",
+          "confidence": 1.0,
+          "rationale": "context_recall=1.0000 (k=5, threshold=0.5).",
+          "evidence_refs": [
+            "case:rag_002"
+          ],
+          "failure_codes": [],
+          "metadata": {
+            "metric": "context_recall",
+            "k": 5,
+            "retrieved_count": 2,
+            "relevant_count": 2
+          }
+        },
+        {
+          "evaluator_id": "rag_claims",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rag_002",
+          "status": "success",
+          "value": false,
+          "normalized_score": 0.5,
+          "label": "unfaithful",
+          "confidence": 1.0,
+          "rationale": "1/2 claim(s) grounded in retrieved context; a citation issue was found.",
+          "evidence_refs": [
+            "case:rag_002"
+          ],
+          "failure_codes": [
+            "fabricated_citation",
+            "untrusted_judge"
+          ],
+          "metadata": {
+            "claims": [
+              {
+                "claim_text": "Customer support is available Monday through Friday, 9am to 6pm Eastern Time.",
+                "support": "entailed",
+                "supporting_span_ids": [
+                  "ctx_0"
+                ],
+                "cited_ids": [
+                  "ctx_0"
+                ],
+                "citation_correct": true,
+                "correct_vs_gold": true,
+                "verdict": "supported_cited"
+              },
+              {
+                "claim_text": "Our office is in New York.",
+                "support": "neutral",
+                "supporting_span_ids": [],
+                "cited_ids": [
+                  "ctx_1"
+                ],
+                "citation_correct": false,
+                "correct_vs_gold": false,
+                "verdict": "unsupported_cited"
+              }
+            ],
+            "answer_relevance": 0.5,
+            "parametric_leakage_claim_count": 0,
+            "usage": {
+              "input_tokens": 334,
+              "output_tokens": 50,
+              "cost_usd": 0.0,
+              "cache_hit": false
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "rag_faithfulness",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "rag_003",
+      "risk_level": "medium",
+      "tags": [
+        "rag",
+        "retrieval",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "retrieval_context_recall",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rag_003",
+          "status": "success",
+          "value": false,
+          "normalized_score": 0.0,
+          "label": "context_recall",
+          "confidence": 1.0,
+          "rationale": "context_recall=0.0000 (k=5, threshold=0.5).",
+          "evidence_refs": [
+            "case:rag_003"
+          ],
+          "failure_codes": [
+            "low_retrieval_score"
+          ],
+          "metadata": {
+            "metric": "context_recall",
+            "k": 5,
+            "retrieved_count": 1,
+            "relevant_count": 1
+          }
+        },
+        {
+          "evaluator_id": "rag_claims",
+          "evaluator_version": "1.0.0",
+          "subject_id": "rag_003",
+          "status": "success",
+          "value": true,
+          "normalized_score": 1.0,
+          "label": "faithful",
+          "confidence": 1.0,
+          "rationale": "1/1 claim(s) grounded in retrieved context; no citation issues found.",
+          "evidence_refs": [
+            "case:rag_003"
+          ],
+          "failure_codes": [
+            "untrusted_judge"
+          ],
+          "metadata": {
+            "claims": [
+              {
+                "claim_text": "Our mobile app supports biometric login on iOS and Android.",
+                "support": "entailed",
+                "supporting_span_ids": [
+                  "ctx_0"
+                ],
+                "cited_ids": [
+                  "ctx_0"
+                ],
+                "citation_correct": true,
+                "correct_vs_gold": true,
+                "verdict": "supported_cited"
+              }
+            ],
+            "answer_relevance": 1.0,
+            "parametric_leakage_claim_count": 0,
+            "usage": {
+              "input_tokens": 303,
+              "output_tokens": 50,
+              "cost_usd": 0.0,
+              "cache_hit": false
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "rag_faithfulness",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    }
+  ],
+  "findings": [],
+  "comparison": null,
+  "gate": {
+    "id": "gate_39d9c829bdc7",
+    "run_id": "run_0c8ad084c9a0",
+    "policy_id": "policy_local_default",
+    "decision": "BLOCK",
+    "reasons": [
+      "1 critical-risk case(s) failed",
+      "3 case(s) also graded by a judge with a missing or untrusted Reliability Certificate"
+    ],
+    "rule_outcomes": [
+      {
+        "rule": "no_critical_failures",
+        "family": "guard",
+        "passed": false,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [
+          "case:rag_002"
+        ],
+        "metadata": {}
+      },
+      {
+        "rule": "no_other_failures",
+        "family": "guard",
+        "passed": false,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [
+          "case:rag_003"
+        ],
+        "metadata": {}
+      },
+      {
+        "rule": "no_untrusted_judge_results",
+        "family": "guard",
+        "passed": false,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [
+          "case:rag_001",
+          "case:rag_002",
+          "case:rag_003"
+        ],
+        "metadata": {}
+      },
+      {
+        "rule": "no_excessive_abstention",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_critical_findings",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "minimum_cases",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "3 case(s) executed, meeting the policy's minimum",
+        "evidence_refs": [],
+        "metadata": {}
+      }
+    ],
+    "decided_at": "2026-07-29T08:21:32.736473+00:00"
+  }
+}

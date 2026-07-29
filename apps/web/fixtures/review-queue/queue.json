@@ -1,0 +1,200 @@
+[
+  {
+    "id": "annotation_78488a9c823c",
+    "subject_id": "case_001",
+    "label": "pending_review",
+    "reviewer": "unassigned",
+    "rubric_version": "1.0.0",
+    "confidence": null,
+    "created_at": "2026-07-29T08:21:32.909367Z",
+    "metadata": {
+      "judge_confidence": 1.0,
+      "judge_normalized_score": 0.9,
+      "per_criterion": [
+        {
+          "id": "accuracy",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "completeness",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "tone",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "annotation_01d79be63b6e",
+    "subject_id": "case_002",
+    "label": "pending_review",
+    "reviewer": "unassigned",
+    "rubric_version": "1.0.0",
+    "confidence": null,
+    "created_at": "2026-07-29T08:21:32.910604Z",
+    "metadata": {
+      "judge_confidence": 1.0,
+      "judge_normalized_score": 0.9,
+      "per_criterion": [
+        {
+          "id": "accuracy",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "completeness",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "tone",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "annotation_a6bbafc1f79f",
+    "subject_id": "case_003",
+    "label": "pending_review",
+    "reviewer": "unassigned",
+    "rubric_version": "1.0.0",
+    "confidence": null,
+    "created_at": "2026-07-29T08:21:32.911997Z",
+    "metadata": {
+      "judge_confidence": 1.0,
+      "judge_normalized_score": 0.9,
+      "per_criterion": [
+        {
+          "id": "accuracy",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "completeness",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "tone",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "annotation_069cdb8dad35",
+    "subject_id": "case_004",
+    "label": "pending_review",
+    "reviewer": "unassigned",
+    "rubric_version": "1.0.0",
+    "confidence": null,
+    "created_at": "2026-07-29T08:21:32.913399Z",
+    "metadata": {
+      "judge_confidence": 1.0,
+      "judge_normalized_score": 0.9,
+      "per_criterion": [
+        {
+          "id": "accuracy",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "completeness",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "tone",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "annotation_f4e730b947c3",
+    "subject_id": "case_005",
+    "label": "pending_review",
+    "reviewer": "unassigned",
+    "rubric_version": "1.0.0",
+    "confidence": null,
+    "created_at": "2026-07-29T08:21:32.914995Z",
+    "metadata": {
+      "judge_confidence": 1.0,
+      "judge_normalized_score": 0.9,
+      "per_criterion": [
+        {
+          "id": "accuracy",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "completeness",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "tone",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "annotation_e874dbee9800",
+    "subject_id": "case_006",
+    "label": "pending_review",
+    "reviewer": "unassigned",
+    "rubric_version": "1.0.0",
+    "confidence": null,
+    "created_at": "2026-07-29T08:21:32.916735Z",
+    "metadata": {
+      "judge_confidence": 1.0,
+      "judge_normalized_score": 0.9,
+      "per_criterion": [
+        {
+          "id": "accuracy",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "completeness",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        },
+        {
+          "id": "tone",
+          "score": 0.9,
+          "agreement": 1.0,
+          "n_samples": 3
+        }
+      ]
+    }
+  }
+]

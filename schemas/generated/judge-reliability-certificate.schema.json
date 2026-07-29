@@ -1,0 +1,185 @@
+{
+  "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "content_type": {
+          "title": "Content Type",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "encrypted": {
+          "title": "Encrypted",
+          "type": "boolean"
+        },
+        "redacted": {
+          "title": "Redacted",
+          "type": "boolean"
+        },
+        "retention_class": {
+          "title": "Retention Class",
+          "type": "string"
+        },
+        "access_classification": {
+          "title": "Access Classification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "content_type",
+        "sha256",
+        "size",
+        "encrypted",
+        "redacted",
+        "retention_class",
+        "access_classification"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A judge's (or jury's) calibration record against a human-labeled gold set (blueprint \u00a79.5).\n\n``is_trusted`` is the single field the policy gate and ``RubricJudge``/``JuryJudge`` consult \u2014\nsee ``auditlm_core.policy.gate`` and ADR 0008. It reflects both the kappa threshold *and* the\nhard self-preference constraint (never both trusted and self-preferring).\n\n``members``, ``correlation_summary``, and ``effective_independent_judges`` are Phase 2\nremainder additions for jury certificates \u2014 all optional, default ``None``, so a single-judge\ncertificate (Phase 2) still validates unchanged.",
+  "properties": {
+    "judge_id": {
+      "title": "Judge Id",
+      "type": "string"
+    },
+    "judge_version": {
+      "title": "Judge Version",
+      "type": "string"
+    },
+    "rubric_id": {
+      "title": "Rubric Id",
+      "type": "string"
+    },
+    "rubric_version": {
+      "title": "Rubric Version",
+      "type": "string"
+    },
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "gold_set_size": {
+      "title": "Gold Set Size",
+      "type": "integer"
+    },
+    "cohens_kappa": {
+      "title": "Cohens Kappa",
+      "type": "number"
+    },
+    "raw_agreement": {
+      "title": "Raw Agreement",
+      "type": "number"
+    },
+    "kappa_threshold": {
+      "title": "Kappa Threshold",
+      "type": "number"
+    },
+    "is_trusted": {
+      "title": "Is Trusted",
+      "type": "boolean"
+    },
+    "bias_scan": {
+      "additionalProperties": true,
+      "title": "Bias Scan",
+      "type": "object"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "artifact_ref": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ArtifactRef"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "title": "Metadata",
+      "type": "object"
+    },
+    "members": {
+      "anyOf": [
+        {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Members"
+    },
+    "correlation_summary": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Correlation Summary"
+    },
+    "effective_independent_judges": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Effective Independent Judges"
+    }
+  },
+  "required": [
+    "judge_id",
+    "judge_version",
+    "rubric_id",
+    "rubric_version",
+    "provider",
+    "model",
+    "gold_set_size",
+    "cohens_kappa",
+    "raw_agreement",
+    "kappa_threshold",
+    "is_trusted",
+    "bias_scan",
+    "generated_at"
+  ],
+  "title": "JudgeReliabilityCertificate",
+  "type": "object"
+}

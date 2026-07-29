@@ -1,0 +1,260 @@
+{
+  "report_schema_version": "1.2.0",
+  "run": {
+    "id": "run_candidate",
+    "project_id": "demo",
+    "suite_id": "suite_power_demo",
+    "status": "succeeded",
+    "started_at": "2026-01-01T00:00:00+00:00",
+    "completed_at": "2026-01-01T00:00:01+00:00"
+  },
+  "manifest": null,
+  "cases": [
+    {
+      "case_id": "case_000",
+      "risk_level": "low",
+      "tags": [],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "faithfulness",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_000",
+          "status": "success",
+          "value": true,
+          "normalized_score": 0.88,
+          "label": "faithful",
+          "confidence": null,
+          "rationale": null,
+          "evidence_refs": [],
+          "failure_codes": [],
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "case_id": "case_001",
+      "risk_level": "low",
+      "tags": [],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "faithfulness",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_001",
+          "status": "success",
+          "value": true,
+          "normalized_score": 0.92,
+          "label": "faithful",
+          "confidence": null,
+          "rationale": null,
+          "evidence_refs": [],
+          "failure_codes": [],
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "case_id": "case_002",
+      "risk_level": "low",
+      "tags": [],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "faithfulness",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_002",
+          "status": "success",
+          "value": true,
+          "normalized_score": 0.89,
+          "label": "faithful",
+          "confidence": null,
+          "rationale": null,
+          "evidence_refs": [],
+          "failure_codes": [],
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "case_id": "case_003",
+      "risk_level": "low",
+      "tags": [],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "faithfulness",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_003",
+          "status": "success",
+          "value": true,
+          "normalized_score": 0.91,
+          "label": "faithful",
+          "confidence": null,
+          "rationale": null,
+          "evidence_refs": [],
+          "failure_codes": [],
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "case_id": "case_004",
+      "risk_level": "low",
+      "tags": [],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "faithfulness",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_004",
+          "status": "success",
+          "value": true,
+          "normalized_score": 0.9,
+          "label": "faithful",
+          "confidence": null,
+          "rationale": null,
+          "evidence_refs": [],
+          "failure_codes": [],
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "case_id": "case_005",
+      "risk_level": "low",
+      "tags": [],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "faithfulness",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_005",
+          "status": "success",
+          "value": true,
+          "normalized_score": 0.9,
+          "label": "faithful",
+          "confidence": null,
+          "rationale": null,
+          "evidence_refs": [],
+          "failure_codes": [],
+          "metadata": {}
+        }
+      ]
+    }
+  ],
+  "findings": [],
+  "comparison": {
+    "baseline_run_id": "run_baseline",
+    "candidate_run_id": "run_candidate",
+    "paired_case_count": 6,
+    "seed": 0,
+    "b": 10000,
+    "alpha": 0.05,
+    "power_target": 0.8,
+    "correction_method": "holm",
+    "metrics": [
+      {
+        "metric": "faithfulness",
+        "method": "paired_bootstrap",
+        "n": 6,
+        "baseline_mean": 0.9,
+        "candidate_mean": 0.9,
+        "delta": 0.0,
+        "ci_low": -0.010000000000000009,
+        "ci_high": 0.010000000000000009,
+        "p_value": 1.0,
+        "corrected_p_value": 1.0,
+        "effect_size": 0.0,
+        "diff_variance": 0.00020000000000000036,
+        "statistically_significant": false,
+        "power": 0.07791748504148316,
+        "mde": 0.016174959798351998,
+        "sufficient_power": false,
+        "additional_cases_needed": 191
+      }
+    ],
+    "slices": []
+  },
+  "gate": {
+    "id": "gate_61929a45197a",
+    "run_id": "run_candidate",
+    "policy_id": "policy_unnamed-policy",
+    "decision": "INSUFFICIENT_EVIDENCE",
+    "reasons": [
+      "1 power rule(s) show insufficient evidence: power:power_faithfulness"
+    ],
+    "rule_outcomes": [
+      {
+        "rule": "no_critical_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_other_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_untrusted_judge_results",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_excessive_abstention",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_critical_findings",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "minimum_cases",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "6 case(s) executed, meeting the policy's minimum",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "power:power_faithfulness",
+        "family": "power",
+        "passed": false,
+        "applicable": true,
+        "reason": "faithfulness: n=6, power=0.078 (min 0.99), mde=0.0162 \u2014 insufficient evidence, 191 more case(s) would help",
+        "evidence_refs": [],
+        "metadata": {}
+      }
+    ],
+    "decided_at": "2026-07-29T08:21:33.106896+00:00"
+  }
+}

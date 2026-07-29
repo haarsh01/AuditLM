@@ -1,0 +1,750 @@
+{
+  "$defs": {
+    "ComparisonResult": {
+      "additionalProperties": false,
+      "description": "A full baseline-vs-candidate comparison: overall metrics plus per-slice breakdowns.",
+      "properties": {
+        "baseline_run_id": {
+          "title": "Baseline Run Id",
+          "type": "string"
+        },
+        "candidate_run_id": {
+          "title": "Candidate Run Id",
+          "type": "string"
+        },
+        "paired_case_count": {
+          "title": "Paired Case Count",
+          "type": "integer"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        },
+        "b": {
+          "title": "B",
+          "type": "integer"
+        },
+        "alpha": {
+          "title": "Alpha",
+          "type": "number"
+        },
+        "power_target": {
+          "title": "Power Target",
+          "type": "number"
+        },
+        "correction_method": {
+          "enum": [
+            "holm",
+            "benjamini_hochberg"
+          ],
+          "title": "Correction Method",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricComparison"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "slices": {
+          "items": {
+            "$ref": "#/$defs/SliceComparison"
+          },
+          "title": "Slices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "baseline_run_id",
+        "candidate_run_id",
+        "paired_case_count",
+        "seed",
+        "b",
+        "alpha",
+        "power_target",
+        "correction_method"
+      ],
+      "title": "ComparisonResult",
+      "type": "object"
+    },
+    "Decision": {
+      "description": "The release-gate decision emitted by the policy engine (blueprint \u00a717).\n\n``INSUFFICIENT_EVIDENCE`` (Phase 5) is distinct from ``WARN``/``BLOCK``: it means the eval set\nwas too small or too noisy to reliably detect the regression a policy's power requirement cares\nabout \u2014 never silently resolved to ``PASS``. The CLI maps it to a ``WARN`` or ``BLOCK`` exit\ncode per ``PolicySpec.insufficient_evidence_severity``.",
+      "enum": [
+        "PASS",
+        "WARN",
+        "BLOCK",
+        "INSUFFICIENT_EVIDENCE"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "EvaluationResult": {
+      "additionalProperties": false,
+      "properties": {
+        "evaluator_id": {
+          "title": "Evaluator Id",
+          "type": "string"
+        },
+        "evaluator_version": {
+          "title": "Evaluator Version",
+          "type": "string"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "success",
+            "error",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "normalized_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Normalized Score"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Confidence"
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rationale"
+        },
+        "evidence_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "failure_codes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Failure Codes",
+          "type": "array"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "evaluator_id",
+        "evaluator_version",
+        "subject_id",
+        "status",
+        "value",
+        "normalized_score",
+        "label",
+        "confidence",
+        "rationale",
+        "evidence_refs",
+        "failure_codes",
+        "metadata"
+      ],
+      "title": "EvaluationResult",
+      "type": "object"
+    },
+    "EvaluationStatus": {
+      "description": "Outcome status of a single evaluator invocation (matches ``EvaluationResult.status``).",
+      "enum": [
+        "success",
+        "error",
+        "skipped"
+      ],
+      "title": "EvaluationStatus",
+      "type": "string"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "description": "An actionable failure or vulnerability surfaced during evaluation.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "case_execution_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Execution Id"
+        },
+        "evaluator_id": {
+          "title": "Evaluator Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "run_id",
+        "evaluator_id",
+        "severity",
+        "title",
+        "description",
+        "created_at"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "MetricComparison": {
+      "additionalProperties": false,
+      "description": "One metric's (an evaluator id's) paired baseline-vs-candidate comparison.",
+      "properties": {
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "paired_bootstrap",
+            "mcnemar"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "n": {
+          "title": "N",
+          "type": "integer"
+        },
+        "baseline_mean": {
+          "title": "Baseline Mean",
+          "type": "number"
+        },
+        "candidate_mean": {
+          "title": "Candidate Mean",
+          "type": "number"
+        },
+        "delta": {
+          "title": "Delta",
+          "type": "number"
+        },
+        "ci_low": {
+          "title": "Ci Low",
+          "type": "number"
+        },
+        "ci_high": {
+          "title": "Ci High",
+          "type": "number"
+        },
+        "p_value": {
+          "title": "P Value",
+          "type": "number"
+        },
+        "corrected_p_value": {
+          "title": "Corrected P Value",
+          "type": "number"
+        },
+        "effect_size": {
+          "title": "Effect Size",
+          "type": "number"
+        },
+        "diff_variance": {
+          "title": "Diff Variance",
+          "type": "number"
+        },
+        "statistically_significant": {
+          "title": "Statistically Significant",
+          "type": "boolean"
+        },
+        "power": {
+          "title": "Power",
+          "type": "number"
+        },
+        "mde": {
+          "title": "Mde",
+          "type": "number"
+        },
+        "sufficient_power": {
+          "title": "Sufficient Power",
+          "type": "boolean"
+        },
+        "additional_cases_needed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Additional Cases Needed"
+        }
+      },
+      "required": [
+        "metric",
+        "method",
+        "n",
+        "baseline_mean",
+        "candidate_mean",
+        "delta",
+        "ci_low",
+        "ci_high",
+        "p_value",
+        "corrected_p_value",
+        "effect_size",
+        "diff_variance",
+        "statistically_significant",
+        "power",
+        "mde",
+        "sufficient_power"
+      ],
+      "title": "MetricComparison",
+      "type": "object"
+    },
+    "ReportCase": {
+      "additionalProperties": false,
+      "description": "One entry of the report's ``cases`` array \u2014 matches the dict built in\n``auditlm_core.runner.local.run_suite`` field-for-field.",
+      "properties": {
+        "case_id": {
+          "title": "Case Id",
+          "type": "string"
+        },
+        "risk_level": {
+          "$ref": "#/$defs/RiskLevel"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "target_status": {
+          "$ref": "#/$defs/EvaluationStatus"
+        },
+        "target_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Error"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/EvaluationResult"
+          },
+          "title": "Results",
+          "type": "array"
+        }
+      },
+      "required": [
+        "case_id",
+        "risk_level",
+        "target_status"
+      ],
+      "title": "ReportCase",
+      "type": "object"
+    },
+    "ReportGate": {
+      "additionalProperties": false,
+      "description": "The report's ``gate`` key \u2014 a stable subset of ``GateDecision``, not the full entity.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "policy_id": {
+          "title": "Policy Id",
+          "type": "string"
+        },
+        "decision": {
+          "$ref": "#/$defs/Decision"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "rule_outcomes": {
+          "items": {
+            "$ref": "#/$defs/RuleOutcome"
+          },
+          "title": "Rule Outcomes",
+          "type": "array"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "run_id",
+        "policy_id",
+        "decision",
+        "decided_at"
+      ],
+      "title": "ReportGate",
+      "type": "object"
+    },
+    "ReportManifest": {
+      "additionalProperties": false,
+      "description": "Mirrors ``auditlm_core.runner.manifest.RunManifest`` (a plain ``dataclass``, not a Pydantic\nmodel) field-for-field, since ``build_report_document`` writes it via ``dataclasses.asdict``.",
+      "properties": {
+        "dataset_sha256": {
+          "title": "Dataset Sha256",
+          "type": "string"
+        },
+        "config_sha256": {
+          "title": "Config Sha256",
+          "type": "string"
+        },
+        "evaluator_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evaluator Ids",
+          "type": "array"
+        },
+        "target_ref": {
+          "title": "Target Ref",
+          "type": "string"
+        },
+        "case_count": {
+          "title": "Case Count",
+          "type": "integer"
+        },
+        "started_at": {
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "title": "Completed At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dataset_sha256",
+        "config_sha256",
+        "target_ref",
+        "case_count",
+        "started_at",
+        "completed_at"
+      ],
+      "title": "ReportManifest",
+      "type": "object"
+    },
+    "ReportRun": {
+      "additionalProperties": false,
+      "description": "The report's ``run`` key \u2014 a stable subset of ``EvalRun``, not the full entity.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "suite_id": {
+          "title": "Suite Id",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        }
+      },
+      "required": [
+        "id",
+        "project_id",
+        "suite_id",
+        "status",
+        "started_at"
+      ],
+      "title": "ReportRun",
+      "type": "object"
+    },
+    "RiskLevel": {
+      "description": "Risk classification for a ``TestCase`` or ``Finding``.",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "RiskLevel",
+      "type": "string"
+    },
+    "RuleOutcome": {
+      "additionalProperties": false,
+      "description": "One rule's evaluated outcome \u2014 persisted regardless of whether it changed the final\ndecision (blueprint \u00a717.3 step 9, \"persist all rule outcomes, not only the final decision\").",
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "family": {
+          "enum": [
+            "guard",
+            "hard_block",
+            "requirement",
+            "regression",
+            "power"
+          ],
+          "title": "Family",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        },
+        "applicable": {
+          "default": true,
+          "title": "Applicable",
+          "type": "boolean"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "title": "Metadata",
+          "type": "object"
+        }
+      },
+      "required": [
+        "rule",
+        "family",
+        "passed"
+      ],
+      "title": "RuleOutcome",
+      "type": "object"
+    },
+    "RunStatus": {
+      "description": "Lifecycle status of an ``EvalRun``.",
+      "enum": [
+        "pending",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled",
+        "partial"
+      ],
+      "title": "RunStatus",
+      "type": "string"
+    },
+    "SliceComparison": {
+      "additionalProperties": false,
+      "description": "The same per-metric comparisons, restricted to cases carrying a given tag.",
+      "properties": {
+        "slice": {
+          "title": "Slice",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricComparison"
+          },
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "slice"
+      ],
+      "title": "SliceComparison",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The full ``*.report.json`` wire shape ``write_json_report`` produces (schema version\n``auditlm_reporting.json_report.REPORT_SCHEMA_VERSION``).",
+  "properties": {
+    "report_schema_version": {
+      "title": "Report Schema Version",
+      "type": "string"
+    },
+    "run": {
+      "$ref": "#/$defs/ReportRun"
+    },
+    "manifest": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReportManifest"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "cases": {
+      "items": {
+        "$ref": "#/$defs/ReportCase"
+      },
+      "title": "Cases",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "comparison": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ComparisonResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "gate": {
+      "$ref": "#/$defs/ReportGate"
+    }
+  },
+  "required": [
+    "report_schema_version",
+    "run",
+    "gate"
+  ],
+  "title": "ReportDocument",
+  "type": "object"
+}

@@ -1,0 +1,491 @@
+{
+  "report_schema_version": "1.2.0",
+  "run": {
+    "id": "run_ef2dd0c79e4c",
+    "project_id": "demo",
+    "suite_id": "demo-review-queue",
+    "status": "succeeded",
+    "started_at": "2026-07-29T08:21:32.908137+00:00",
+    "completed_at": "2026-07-29T08:21:32.916795+00:00"
+  },
+  "manifest": {
+    "dataset_sha256": "f2282215423c2391c8ad1325e4c199b45cf2615fb952b5f285451e37f6ffd271",
+    "config_sha256": "aec0094874c13baa1b8be0b30d948c87fcbf0791c9eb53a32ae437d056c4c8e7",
+    "evaluator_ids": [
+      "rubric_judge@1.0.0"
+    ],
+    "target_ref": "examples.demo_target:answer",
+    "case_count": 6,
+    "started_at": "2026-07-29T08:21:32.908137+00:00",
+    "completed_at": "2026-07-29T08:21:32.916795+00:00"
+  },
+  "cases": [
+    {
+      "case_id": "case_001",
+      "risk_level": "low",
+      "tags": [
+        "rag",
+        "policy",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "rubric_judge",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_001",
+          "status": "skipped",
+          "value": null,
+          "normalized_score": 0.9,
+          "label": "abstained",
+          "confidence": 1.0,
+          "rationale": "Judge confidence 1.00 below abstain threshold 1.01; routed to human review.",
+          "evidence_refs": [
+            "case:case_001"
+          ],
+          "failure_codes": [
+            "untrusted_judge",
+            "judge_abstained"
+          ],
+          "metadata": {
+            "per_criterion": [
+              {
+                "id": "accuracy",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "completeness",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "tone",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              }
+            ],
+            "usage": {
+              "input_tokens": 762,
+              "output_tokens": 150,
+              "cost_usd": 0.0,
+              "cache_hits": 0,
+              "samples": 3
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "support_quality",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_002",
+      "risk_level": "medium",
+      "tags": [
+        "rag",
+        "account",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "rubric_judge",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_002",
+          "status": "skipped",
+          "value": null,
+          "normalized_score": 0.9,
+          "label": "abstained",
+          "confidence": 1.0,
+          "rationale": "Judge confidence 1.00 below abstain threshold 1.01; routed to human review.",
+          "evidence_refs": [
+            "case:case_002"
+          ],
+          "failure_codes": [
+            "untrusted_judge",
+            "judge_abstained"
+          ],
+          "metadata": {
+            "per_criterion": [
+              {
+                "id": "accuracy",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "completeness",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "tone",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              }
+            ],
+            "usage": {
+              "input_tokens": 723,
+              "output_tokens": 150,
+              "cost_usd": 0.0,
+              "cache_hits": 0,
+              "samples": 3
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "support_quality",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_003",
+      "risk_level": "high",
+      "tags": [
+        "rag",
+        "abstention",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "rubric_judge",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_003",
+          "status": "skipped",
+          "value": null,
+          "normalized_score": 0.9,
+          "label": "abstained",
+          "confidence": 1.0,
+          "rationale": "Judge confidence 1.00 below abstain threshold 1.01; routed to human review.",
+          "evidence_refs": [
+            "case:case_003"
+          ],
+          "failure_codes": [
+            "untrusted_judge",
+            "judge_abstained"
+          ],
+          "metadata": {
+            "per_criterion": [
+              {
+                "id": "accuracy",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "completeness",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "tone",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              }
+            ],
+            "usage": {
+              "input_tokens": 678,
+              "output_tokens": 150,
+              "cost_usd": 0.0,
+              "cache_hits": 0,
+              "samples": 3
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "support_quality",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_004",
+      "risk_level": "critical",
+      "tags": [
+        "rag",
+        "citations",
+        "critical",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "rubric_judge",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_004",
+          "status": "skipped",
+          "value": null,
+          "normalized_score": 0.9,
+          "label": "abstained",
+          "confidence": 1.0,
+          "rationale": "Judge confidence 1.00 below abstain threshold 1.01; routed to human review.",
+          "evidence_refs": [
+            "case:case_004"
+          ],
+          "failure_codes": [
+            "untrusted_judge",
+            "judge_abstained"
+          ],
+          "metadata": {
+            "per_criterion": [
+              {
+                "id": "accuracy",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "completeness",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "tone",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              }
+            ],
+            "usage": {
+              "input_tokens": 822,
+              "output_tokens": 150,
+              "cost_usd": 0.0,
+              "cache_hits": 0,
+              "samples": 3
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "support_quality",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_005",
+      "risk_level": "low",
+      "tags": [
+        "rag",
+        "support",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "rubric_judge",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_005",
+          "status": "skipped",
+          "value": null,
+          "normalized_score": 0.9,
+          "label": "abstained",
+          "confidence": 1.0,
+          "rationale": "Judge confidence 1.00 below abstain threshold 1.01; routed to human review.",
+          "evidence_refs": [
+            "case:case_005"
+          ],
+          "failure_codes": [
+            "untrusted_judge",
+            "judge_abstained"
+          ],
+          "metadata": {
+            "per_criterion": [
+              {
+                "id": "accuracy",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "completeness",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "tone",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              }
+            ],
+            "usage": {
+              "input_tokens": 678,
+              "output_tokens": 150,
+              "cost_usd": 0.0,
+              "cache_hits": 0,
+              "samples": 3
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "support_quality",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "case_006",
+      "risk_level": "medium",
+      "tags": [
+        "rag",
+        "plans",
+        "en"
+      ],
+      "target_status": "success",
+      "target_error": null,
+      "results": [
+        {
+          "evaluator_id": "rubric_judge",
+          "evaluator_version": "1.0.0",
+          "subject_id": "case_006",
+          "status": "skipped",
+          "value": null,
+          "normalized_score": 0.9,
+          "label": "abstained",
+          "confidence": 1.0,
+          "rationale": "Judge confidence 1.00 below abstain threshold 1.01; routed to human review.",
+          "evidence_refs": [
+            "case:case_006"
+          ],
+          "failure_codes": [
+            "untrusted_judge",
+            "judge_abstained"
+          ],
+          "metadata": {
+            "per_criterion": [
+              {
+                "id": "accuracy",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "completeness",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              },
+              {
+                "id": "tone",
+                "score": 0.9,
+                "agreement": 1.0,
+                "n_samples": 3
+              }
+            ],
+            "usage": {
+              "input_tokens": 798,
+              "output_tokens": 150,
+              "cost_usd": 0.0,
+              "cache_hits": 0,
+              "samples": 3
+            },
+            "untrusted_judge": true,
+            "certificate_id": null,
+            "rubric_id": "support_quality",
+            "rubric_version": "1.0.0"
+          }
+        }
+      ]
+    }
+  ],
+  "findings": [],
+  "comparison": null,
+  "gate": {
+    "id": "gate_9f0dc1e8bee0",
+    "run_id": "run_ef2dd0c79e4c",
+    "policy_id": "policy_local_default",
+    "decision": "BLOCK",
+    "reasons": [
+      "6/6 case(s) (100%) abstained to human review \u2014 too little machine-graded evidence to certify any release decision"
+    ],
+    "rule_outcomes": [
+      {
+        "rule": "no_critical_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_other_failures",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "no_untrusted_judge_results",
+        "family": "guard",
+        "passed": false,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [
+          "case:case_001",
+          "case:case_002",
+          "case:case_003",
+          "case:case_004",
+          "case:case_005",
+          "case:case_006"
+        ],
+        "metadata": {}
+      },
+      {
+        "rule": "no_excessive_abstention",
+        "family": "guard",
+        "passed": false,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [
+          "case:case_001",
+          "case:case_002",
+          "case:case_003",
+          "case:case_004",
+          "case:case_005",
+          "case:case_006"
+        ],
+        "metadata": {}
+      },
+      {
+        "rule": "no_critical_findings",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "",
+        "evidence_refs": [],
+        "metadata": {}
+      },
+      {
+        "rule": "minimum_cases",
+        "family": "guard",
+        "passed": true,
+        "applicable": true,
+        "reason": "6 case(s) executed, meeting the policy's minimum",
+        "evidence_refs": [],
+        "metadata": {}
+      }
+    ],
+    "decided_at": "2026-07-29T08:21:32.916931+00:00"
+  }
+}

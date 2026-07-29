@@ -1,0 +1,41 @@
+{
+  "judge_id": "rubric_judge",
+  "judge_version": "1.0.0",
+  "rubric_id": "support_quality",
+  "rubric_version": "1.0.0",
+  "provider": "gold-match-fixture-provider",
+  "model": "gold-match-fixture-v1",
+  "gold_set_size": 6,
+  "cohens_kappa": 1.0,
+  "raw_agreement": 1.0,
+  "kappa_threshold": 0.6,
+  "is_trusted": true,
+  "bias_scan": {
+    "position_swap_delta": 0.0,
+    "position_swap_flagged": false,
+    "verbosity_correlation": 0.7577,
+    "verbosity_flagged": true,
+    "self_preference_flag": false,
+    "judge_model_family": "gold",
+    "target_model_family": null,
+    "n_gold_cases": 6
+  },
+  "generated_at": "2026-07-29T08:21:33.476597Z",
+  "artifact_ref": {
+    "uri": "file:///private/tmp/auditlm-web-fixture-export/judge-trusted/certificate.json",
+    "content_type": "application/json",
+    "sha256": "87b0a29128149fe7be5fdb7c746e2763a5f3345e5570d967398d05cb2a4de621",
+    "size": 837,
+    "encrypted": false,
+    "redacted": false,
+    "retention_class": "standard-90d",
+    "access_classification": "internal"
+  },
+  "metadata": {
+    "abstention_rate": 0.0,
+    "scored_pairs": 6
+  },
+  "members": null,
+  "correlation_summary": null,
+  "effective_independent_judges": null
+}

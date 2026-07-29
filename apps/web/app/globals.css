@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens (CLAUDE.md Phase 6A §2): dark-mode-first, one restrained accent, hairline
+ * borders, no shadows/gradients/glow. Semantic color (verdict green/amber/red) is rationed to
+ * verdicts and finding severity only — everywhere else stays neutral. Tune the whole app from
+ * this one block.
+ */
+:root {
+  --surface: #0a0a0b;
+  --surface-raised: #121214;
+  --surface-sunken: #000000;
+  --border: #232326;
+  --border-strong: #34343a;
+  --foreground: #e7e7ea;
+  --foreground-muted: #9a9aa2;
+  --foreground-subtle: #67676f;
+
+  --accent: #8b8cf7;
+  --accent-foreground: #0a0a0b;
+  --accent-muted: #1c1c33;
+
+  --pass: #4ade80;
+  --pass-foreground: #052e12;
+  --pass-muted: #10231a;
+
+  --warn: #f0b849;
+  --warn-foreground: #2b1c02;
+  --warn-muted: #2a2210;
+
+  --block: #f2685c;
+  --block-foreground: #2b0a06;
+  --block-muted: #2b1512;
+
+  --radius: 0.5rem;
+}
+
+:root[data-theme="light"] {
+  --surface: #fbfbfa;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f1f1ef;
+  --border: #e3e3e0;
+  --border-strong: #cccbc7;
+  --foreground: #17171a;
+  --foreground-muted: #5a5a62;
+  --foreground-subtle: #86868c;
+
+  --accent: #5b5cdb;
+  --accent-foreground: #ffffff;
+  --accent-muted: #ecebfd;
+
+  --pass: #1a8a4a;
+  --pass-foreground: #ffffff;
+  --pass-muted: #e7f6ec;
+
+  --warn: #96660a;
+  --warn-foreground: #ffffff;
+  --warn-muted: #faf0da;
+
+  --block: #b83a2e;
+  --block-foreground: #ffffff;
+  --block-muted: #fbe9e7;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --surface: #fbfbfa;
+    --surface-raised: #ffffff;
+    --surface-sunken: #f1f1ef;
+    --border: #e3e3e0;
+    --border-strong: #cccbc7;
+    --foreground: #17171a;
+    --foreground-muted: #5a5a62;
+    --foreground-subtle: #86868c;
+
+    --accent: #5b5cdb;
+    --accent-foreground: #ffffff;
+    --accent-muted: #ecebfd;
+
+    --pass: #1a8a4a;
+    --pass-foreground: #ffffff;
+    --pass-muted: #e7f6ec;
+
+    --warn: #96660a;
+    --warn-foreground: #ffffff;
+    --warn-muted: #faf0da;
+
+    --block: #b83a2e;
+    --block-foreground: #ffffff;
+    --block-muted: #fbe9e7;
+  }
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-subtle: var(--foreground-subtle);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-muted: var(--accent-muted);
+
+  --color-pass: var(--pass);
+  --color-pass-foreground: var(--pass-foreground);
+  --color-pass-muted: var(--pass-muted);
+
+  --color-warn: var(--warn);
+  --color-warn-foreground: var(--warn-foreground);
+  --color-warn-muted: var(--warn-muted);
+
+  --color-block: var(--block);
+  --color-block-foreground: var(--block-foreground);
+  --color-block-muted: var(--block-muted);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-data), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+body {
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+}
+
+::selection {
+  background: var(--color-accent-muted);
+  color: var(--color-foreground);
+}
+
+.font-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

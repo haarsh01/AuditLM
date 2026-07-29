@@ -1,0 +1,198 @@
+{
+  "$defs": {
+    "MetricComparison": {
+      "additionalProperties": false,
+      "description": "One metric's (an evaluator id's) paired baseline-vs-candidate comparison.",
+      "properties": {
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "paired_bootstrap",
+            "mcnemar"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "n": {
+          "title": "N",
+          "type": "integer"
+        },
+        "baseline_mean": {
+          "title": "Baseline Mean",
+          "type": "number"
+        },
+        "candidate_mean": {
+          "title": "Candidate Mean",
+          "type": "number"
+        },
+        "delta": {
+          "title": "Delta",
+          "type": "number"
+        },
+        "ci_low": {
+          "title": "Ci Low",
+          "type": "number"
+        },
+        "ci_high": {
+          "title": "Ci High",
+          "type": "number"
+        },
+        "p_value": {
+          "title": "P Value",
+          "type": "number"
+        },
+        "corrected_p_value": {
+          "title": "Corrected P Value",
+          "type": "number"
+        },
+        "effect_size": {
+          "title": "Effect Size",
+          "type": "number"
+        },
+        "diff_variance": {
+          "title": "Diff Variance",
+          "type": "number"
+        },
+        "statistically_significant": {
+          "title": "Statistically Significant",
+          "type": "boolean"
+        },
+        "power": {
+          "title": "Power",
+          "type": "number"
+        },
+        "mde": {
+          "title": "Mde",
+          "type": "number"
+        },
+        "sufficient_power": {
+          "title": "Sufficient Power",
+          "type": "boolean"
+        },
+        "additional_cases_needed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Additional Cases Needed"
+        }
+      },
+      "required": [
+        "metric",
+        "method",
+        "n",
+        "baseline_mean",
+        "candidate_mean",
+        "delta",
+        "ci_low",
+        "ci_high",
+        "p_value",
+        "corrected_p_value",
+        "effect_size",
+        "diff_variance",
+        "statistically_significant",
+        "power",
+        "mde",
+        "sufficient_power"
+      ],
+      "title": "MetricComparison",
+      "type": "object"
+    },
+    "SliceComparison": {
+      "additionalProperties": false,
+      "description": "The same per-metric comparisons, restricted to cases carrying a given tag.",
+      "properties": {
+        "slice": {
+          "title": "Slice",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/MetricComparison"
+          },
+          "title": "Metrics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "slice"
+      ],
+      "title": "SliceComparison",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A full baseline-vs-candidate comparison: overall metrics plus per-slice breakdowns.",
+  "properties": {
+    "baseline_run_id": {
+      "title": "Baseline Run Id",
+      "type": "string"
+    },
+    "candidate_run_id": {
+      "title": "Candidate Run Id",
+      "type": "string"
+    },
+    "paired_case_count": {
+      "title": "Paired Case Count",
+      "type": "integer"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "b": {
+      "title": "B",
+      "type": "integer"
+    },
+    "alpha": {
+      "title": "Alpha",
+      "type": "number"
+    },
+    "power_target": {
+      "title": "Power Target",
+      "type": "number"
+    },
+    "correction_method": {
+      "enum": [
+        "holm",
+        "benjamini_hochberg"
+      ],
+      "title": "Correction Method",
+      "type": "string"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/MetricComparison"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "slices": {
+      "items": {
+        "$ref": "#/$defs/SliceComparison"
+      },
+      "title": "Slices",
+      "type": "array"
+    }
+  },
+  "required": [
+    "baseline_run_id",
+    "candidate_run_id",
+    "paired_case_count",
+    "seed",
+    "b",
+    "alpha",
+    "power_target",
+    "correction_method"
+  ],
+  "title": "ComparisonResult",
+  "type": "object"
+}
