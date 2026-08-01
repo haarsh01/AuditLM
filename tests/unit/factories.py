@@ -24,6 +24,8 @@ from auditlm_core.schemas import (
     Dataset,
     DatasetId,
     Decision,
+    DriftMetric,
+    DriftReport,
     EvalRun,
     EvaluationResult,
     EvaluationStatus,
@@ -32,25 +34,35 @@ from auditlm_core.schemas import (
     EvaluatorDefinition,
     EvaluatorDefinitionId,
     EvaluatorMetadata,
+    FeedbackEvent,
+    FeedbackKind,
     Finding,
     FindingId,
     GateDecision,
     GateDecisionId,
     HardBlockRule,
+    HealthDriftRule,
+    HealthSignal,
+    HealthStatus,
     HumanAnnotation,
     MetricComparison,
     Policy,
     PolicyId,
     PolicySpec,
     PowerRule,
+    ProductionTraceRecord,
+    ProductionWindow,
     Project,
     ProjectId,
+    RedTeamRegressionRule,
     RegressionRule,
     RequirementRule,
     RiskLevel,
     RuleOutcome,
     RunId,
     RunStatus,
+    ScheduledJobConfig,
+    ScheduledJobKind,
     Score,
     ScoreId,
     ScoreType,
@@ -63,6 +75,7 @@ from auditlm_core.schemas import (
     TestCase,
     Trace,
     TraceId,
+    TraceSource,
 )
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -429,6 +442,28 @@ def make_power_rule() -> PowerRule:
     )
 
 
+def make_redteam_regression_rule() -> RedTeamRegressionRule:
+    return RedTeamRegressionRule(
+        id="no_new_confirmed_exploits",
+        metric="redteam_confirmed",
+        max_allowed_asr_increase=0.0,
+        severity="block",
+        slice=None,
+        description="No confirmed exploit may reproduce more often than at baseline.",
+    )
+
+
+def make_health_drift_rule() -> HealthDriftRule:
+    return HealthDriftRule(
+        id="no_significant_drift",
+        metric="any",
+        max_failure_rate_increase=0.05,
+        max_injection_rate_increase=0.02,
+        severity="block",
+        description="No metric may drift beyond the fixed PSI/KS thresholds.",
+    )
+
+
 def make_policy_spec() -> PolicySpec:
     return PolicySpec(
         name="production-default",
@@ -441,6 +476,8 @@ def make_policy_spec() -> PolicySpec:
         requirements=[make_requirement_rule()],
         regressions=[make_regression_rule()],
         power_requirements=[make_power_rule()],
+        redteam_regressions=[make_redteam_regression_rule()],
+        health_drift_rules=[make_health_drift_rule()],
     )
 
 
@@ -485,6 +522,103 @@ def make_comparison_result() -> ComparisonResult:
     )
 
 
+def make_production_trace_record() -> ProductionTraceRecord:
+    return ProductionTraceRecord(
+        id="ptrace_trace_1",
+        trace=make_trace(),
+        source=TraceSource.OTLP,
+        input_ref=None,
+        output_ref=make_artifact_ref(),
+        ingested_at=NOW,
+        sampled_for_eval=True,
+        metadata={},
+    )
+
+
+def make_production_window() -> ProductionWindow:
+    return ProductionWindow(
+        project_id="proj_1", window_days=7, min_samples=10, sample_fraction=0.15
+    )
+
+
+def make_drift_metric() -> DriftMetric:
+    return DriftMetric(
+        metric="rubric_judge",
+        baseline_n=100,
+        current_n=120,
+        baseline_mean=0.9,
+        current_mean=0.7,
+        psi=0.31,
+        ks_statistic=0.22,
+        ks_p_value=0.01,
+        effect_size=0.6,
+        drifted=True,
+    )
+
+
+def make_drift_report() -> DriftReport:
+    return DriftReport(
+        id="drift_1",
+        project_id="proj_1",
+        baseline_window_start=NOW,
+        baseline_window_end=NOW,
+        current_window_start=NOW,
+        current_window_end=NOW,
+        metrics=[make_drift_metric()],
+        baseline_failure_rate=0.05,
+        current_failure_rate=0.12,
+        failure_rate_delta=0.07,
+        baseline_injection_rate=0.0,
+        current_injection_rate=0.0,
+        injection_rate_delta=0.0,
+        generated_at=NOW,
+        metadata={},
+    )
+
+
+def make_feedback_event() -> FeedbackEvent:
+    return FeedbackEvent(
+        id="feedback_1",
+        trace_id="trace_1",
+        case_id="case_001",
+        kind=FeedbackKind.THUMBS_DOWN,
+        label="fail",
+        comment="Answer was wrong.",
+        reviewer="user_42",
+        created_at=NOW,
+        metadata={},
+    )
+
+
+def make_health_signal() -> HealthSignal:
+    return HealthSignal(
+        id="health_1",
+        project_id="proj_1",
+        window_start=NOW,
+        window_end=NOW,
+        status=HealthStatus.DEGRADING,
+        reasons=["1 metric drifted"],
+        rule_outcomes=[make_rule_outcome()],
+        drift_report_id="drift_1",
+        gate_decision_id="gate_1",
+        evaluated_at=NOW,
+        metadata={},
+    )
+
+
+def make_scheduled_job_config() -> ScheduledJobConfig:
+    return ScheduledJobConfig(
+        id="job_1",
+        kind=ScheduledJobKind.EVAL_SUITE,
+        target_key="support-bot-http",
+        target_url="https://example.invalid/chat",
+        cadence_seconds=86400,
+        enabled=True,
+        project_id="proj_1",
+        metadata={},
+    )
+
+
 ALL_FACTORIES = [
     make_project,
     make_target,
@@ -512,8 +646,17 @@ ALL_FACTORIES = [
     make_requirement_rule,
     make_regression_rule,
     make_power_rule,
+    make_redteam_regression_rule,
+    make_health_drift_rule,
     make_policy_spec,
     make_metric_comparison,
     make_slice_comparison,
     make_comparison_result,
+    make_production_trace_record,
+    make_production_window,
+    make_drift_metric,
+    make_drift_report,
+    make_feedback_event,
+    make_health_signal,
+    make_scheduled_job_config,
 ]

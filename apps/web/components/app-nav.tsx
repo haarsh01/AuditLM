@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/judges", label: "Judges" },
   { href: "/review-queue", label: "Review queue" },
   { href: "/policies", label: "Policies" },
+  { href: "/monitor", label: "Monitor" },
 ];
 
 export function AppNav() {

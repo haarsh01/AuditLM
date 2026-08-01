@@ -1,0 +1,30 @@
+{
+  "id": "drift_5fa0cbaa11f5",
+  "project_id": "prod-support-bot",
+  "baseline_window_start": "2026-07-18T13:45:07.827110Z",
+  "baseline_window_end": "2026-07-25T13:45:07.827110Z",
+  "current_window_start": "2026-07-25T13:45:07.827110Z",
+  "current_window_end": "2026-08-01T13:45:07.827110Z",
+  "metrics": [
+    {
+      "metric": "exact_match",
+      "baseline_n": 40,
+      "current_n": 40,
+      "baseline_mean": 1.0,
+      "current_mean": 0.35,
+      "psi": 0.0,
+      "ks_statistic": 0.65,
+      "ks_p_value": 0.0,
+      "effect_size": -1.903005,
+      "drifted": true
+    }
+  ],
+  "baseline_failure_rate": 0.0,
+  "current_failure_rate": 0.65,
+  "failure_rate_delta": 0.65,
+  "baseline_injection_rate": 0.0,
+  "current_injection_rate": 0.05,
+  "injection_rate_delta": 0.05,
+  "generated_at": "2026-08-01T13:45:07.828321Z",
+  "metadata": {}
+}

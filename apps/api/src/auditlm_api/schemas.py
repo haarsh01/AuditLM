@@ -21,6 +21,7 @@ from auditlm_core.schemas.base import AuditLMModel
 from auditlm_core.schemas.entities import Finding
 from auditlm_core.schemas.enums import Decision, RiskLevel, RunStatus
 from auditlm_core.schemas.judge import JudgeReliabilityCertificate
+from auditlm_core.schemas.monitoring import FeedbackKind, ScheduledJobKind
 from auditlm_core.schemas.result import EvaluationResult
 from auditlm_redteam.schemas import OwaspFramework, RedTeamReport
 
@@ -169,6 +170,41 @@ class ApiKeyCreated(AuditLMModel):
     api_key: str
 
 
+class OtlpIngestResponse(AuditLMModel):
+    """``POST /otlp/v1/traces`` (Phase 8, ADR 0016) response — counts only, never trace content
+    (ADR 0006)."""
+
+    traces_mapped: int
+    traces_stored: int
+    otlp_source_count: int
+    openinference_source_count: int
+
+
+class FeedbackEventRequest(AuditLMModel):
+    """``POST /feedback`` (Phase 8, ADR 0016)."""
+
+    trace_id: str
+    case_id: str | None = None
+    kind: FeedbackKind
+    label: str | None = None
+    comment: str | None = None
+    reviewer: str = "unknown"
+
+
+class ScheduledJobCreateRequest(AuditLMModel):
+    """``POST /scheduled-jobs`` (Phase 8, ADR 0016, admin-only). ``target_key`` must name a
+    pre-registered suite (``kind="eval_suite"``) or red-team target (``kind="redteam"``) — the
+    same allowlist-only posture ADR 0013/0015 already require; ignored for
+    ``kind="monitor_cycle"``."""
+
+    kind: ScheduledJobKind
+    target_key: str = ""
+    target_url: str = ""
+    cadence_seconds: int = 86400
+    enabled: bool = True
+    project_id: str = "default"
+
+
 __all__ = [
     "RunSummary",
     "PaginatedRuns",
@@ -185,4 +221,7 @@ __all__ = [
     "ApiKeyCreated",
     "RedTeamTriggerRequest",
     "RedTeamRequestStatus",
+    "OtlpIngestResponse",
+    "FeedbackEventRequest",
+    "ScheduledJobCreateRequest",
 ]

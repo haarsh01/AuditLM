@@ -46,6 +46,24 @@ class Settings(BaseSettings):
     redteam_regression_suite_path: str = "evals/adversarial/redteam_confirmed.jsonl"
     redteam_output_dir: str = ".auditlm/redteam"
 
+    # --- Phase 8: OTLP ingestion + production feedback loop (ADR 0016) ---
+    otlp_max_payload_bytes: int = 5 * 1024 * 1024
+    otlp_ingest_rate_limit_per_minute: int = 120
+    feedback_rate_limit_per_minute: int = 60
+    production_window_days: int = 7
+    production_min_samples: int = 10
+    production_sample_fraction: float = 0.15
+    production_ks_alpha: float = 0.05
+    production_corpus_path: str = "evals/production/captured.jsonl"
+    production_output_dir: str = ".auditlm/monitor"
+    # Unset (the default) means alerting is a no-op — never a silent default target. An operator
+    # sets this to their own Slack/webhook incoming-hook URL; validated through the same SSRF
+    # allowlist (ssrf.py) as any other service-mode-controlled outbound request (ADR 0013 §7).
+    alert_webhook_url: str | None = None
+    # How often the Celery-beat-scheduled dispatcher (tasks.run_due_scheduled_jobs_task) polls
+    # for due ScheduledJobRows — distinct from any individual job's own cadence_seconds.
+    scheduled_dispatch_interval_seconds: int = 60
+
 
 def get_settings() -> Settings:
     return Settings()

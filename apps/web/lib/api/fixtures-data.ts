@@ -10,12 +10,16 @@ import type {
   PolicySpec,
   ReportDocument,
 } from "@/lib/types";
+import type { DriftReport, HealthSignal } from "@/lib/api/types";
 
 import comparisonRegression from "../../fixtures/comparisons/regression-compare.json";
 import evidenceRunAgent from "../../fixtures/evidence/run-agent.json";
 import evidenceRunRag from "../../fixtures/evidence/run-rag.json";
 import certificateTrusted from "../../fixtures/judges/certificate-trusted.json";
 import certificateUntrusted from "../../fixtures/judges/certificate-untrusted.json";
+import driftReportDemo from "../../fixtures/monitor/drift-report.json";
+import healthSignalHealthy from "../../fixtures/monitor/health-signal-healthy.json";
+import healthSignalRollback from "../../fixtures/monitor/health-signal-rollback.json";
 import productionPolicy from "../../fixtures/policies/production-policy.json";
 import reviewQueue from "../../fixtures/review-queue/queue.json";
 import runAgent from "../../fixtures/runs/run-agent.json";
@@ -78,3 +82,16 @@ export const POLICY_FIXTURES: Array<{
   version: string;
   spec: PolicySpec;
 }> = [productionPolicy as { id: string; project_id: string; name: string; version: string; spec: PolicySpec }];
+
+/**
+ * Phase 8 (ADR 0016) — real output of `auditlm_monitor.drift.compute_drift_report`/
+ * `auditlm_monitor.health.compute_health_signal` against a deliberately-seeded pass-rate drop
+ * (production traffic quality regressing over a rolling window), not hand-typed numbers — mirrors
+ * how `run-agent.json`/`run-insufficient-evidence.json` were produced for Phase 6A/5.
+ */
+export const DRIFT_REPORT_FIXTURES: DriftReport[] = [driftReportDemo as DriftReport];
+
+export const HEALTH_SIGNAL_FIXTURES: HealthSignal[] = [
+  healthSignalHealthy as HealthSignal,
+  healthSignalRollback as HealthSignal,
+];

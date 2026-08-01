@@ -9,17 +9,20 @@ Two layers, composed in one place (this module), never forked:
    see ``docs/adr/0010-scientific-gating-and-policy-dsl.md`` for why they were kept as guards
    rather than rewritten as user-authored DSL rules (a confirmed security violation must always
    BLOCK; it should not be possible to author a policy that silently disables that).
-2. **The Phase 5 policy DSL** (``auditlm_core.policy.dsl``) — ``Policy.spec`` (still an untyped
-   ``dict`` at the schema level) parsed into a typed ``PolicySpec`` and evaluated as four rule
-   families: ``hard_blocks``, ``requirements``, ``regressions``, ``power_requirements``. An empty
-   spec (``Policy(spec={})``, the CLI's historical default) parses to an all-defaults ``PolicySpec``
-   with every rule list empty, so a caller that never adopts the DSL sees the guards-only behavior
-   unchanged.
+2. **The typed policy DSL** (``auditlm_core.policy.dsl``) — ``Policy.spec`` (still an untyped
+   ``dict`` at the schema level) parsed into a typed ``PolicySpec`` and evaluated as several rule
+   families: ``hard_blocks``, ``requirements``, ``regressions``, ``redteam_regressions`` (Phase 7),
+   ``health_drift_rules`` (Phase 8), ``power_requirements``. An empty spec (``Policy(spec={})``,
+   the CLI's historical default) parses to an all-defaults ``PolicySpec`` with every rule list
+   empty, so a caller that never adopts the DSL sees the guards-only behavior unchanged.
 
 ``evaluate_gate`` fails closed on an invalid policy spec (``PolicySpecError`` propagates — never a
-silent PASS). Single-run mode (``comparison=None``) still runs every guard and the hard-block/
-requirement/minimum-cases rules; ``regressions``/``power_requirements`` rules report themselves
-``applicable=False`` (N/A) rather than crashing or silently passing/failing.
+silent PASS). Single-run mode (``comparison=None``, ``drift=None``) still runs every guard and the
+hard-block/requirement/minimum-cases rules; ``regressions``/``redteam_regressions``/
+``health_drift_rules``/``power_requirements`` rules report themselves ``applicable=False`` (N/A)
+rather than crashing or silently passing/failing. ``drift`` (Phase 8, ADR 0016) is the production
+feedback loop's rolling-window ``DriftReport`` — reused by ``auditlm_monitor.health`` to derive a
+continuous ``HealthSignal`` from this same gate, never a second decision engine.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from uuid import uuid4
 
 from auditlm_core.policy.dsl import (
     evaluate_hard_blocks,
+    evaluate_health_drift_rules,
     evaluate_power_requirements,
     evaluate_redteam_regressions,
     evaluate_regressions,
@@ -40,6 +44,7 @@ from auditlm_core.schemas.comparison import ComparisonResult
 from auditlm_core.schemas.entities import EvalRun, GateDecision, Policy
 from auditlm_core.schemas.enums import Decision, RiskLevel
 from auditlm_core.schemas.ids import GateDecisionId
+from auditlm_core.schemas.monitoring import DriftReport
 from auditlm_core.schemas.policy_spec import RuleOutcome
 
 _ABSTENTION_FAILURE_CODES = ("judge_abstained", "jury_abstained")
@@ -65,7 +70,10 @@ def _case_abstained(case: dict[str, Any]) -> bool:
 
 
 def evaluate_gate(
-    run: EvalRun, policy: Policy, comparison: ComparisonResult | None = None
+    run: EvalRun,
+    policy: Policy,
+    comparison: ComparisonResult | None = None,
+    drift: DriftReport | None = None,
 ) -> GateDecision:
     policy_spec = parse_policy_spec(policy.spec)  # raises PolicySpecError — fails closed
 
@@ -282,6 +290,37 @@ def evaluate_gate(
                 reasons = [redteam_warn_reason]
             else:
                 reasons.append(redteam_warn_reason)
+
+    health_drift_outcomes = evaluate_health_drift_rules(drift, policy_spec.health_drift_rules)
+    dsl_outcomes.extend(health_drift_outcomes)
+    breached_health_drift = [o for o in health_drift_outcomes if not o.passed and o.applicable]
+    if breached_health_drift:
+        block_health_drift = [
+            o for o in breached_health_drift if o.metadata.get("severity") == "block"
+        ]
+        warn_health_drift = [
+            o for o in breached_health_drift if o.metadata.get("severity") != "block"
+        ]
+        if block_health_drift:
+            health_drift_reason = (
+                f"{len(block_health_drift)} health/drift rule(s) breached at BLOCK severity: "
+                f"{', '.join(o.rule for o in block_health_drift)}"
+            )
+            if decision == Decision.BLOCK:
+                reasons.append(health_drift_reason)
+            else:
+                decision = Decision.BLOCK
+                reasons = [health_drift_reason]
+        if warn_health_drift:
+            health_drift_warn_reason = (
+                f"{len(warn_health_drift)} health/drift rule(s) flagged: "
+                f"{', '.join(o.rule for o in warn_health_drift)}"
+            )
+            if decision == Decision.PASS_:
+                decision = Decision.WARN
+                reasons = [health_drift_warn_reason]
+            else:
+                reasons.append(health_drift_warn_reason)
 
     power_outcomes = evaluate_power_requirements(comparison, policy_spec.power_requirements)
     dsl_outcomes.extend(power_outcomes)

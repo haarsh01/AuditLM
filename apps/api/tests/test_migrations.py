@@ -61,6 +61,16 @@ def test_upgrade_head_creates_every_table(migration_db_url: str) -> None:
         "judge_certificates",
         "human_annotations",
         "policies",
+        "run_requests",
+        "api_keys",
+        "audit_log",
+        "redteam_requests",
+        "production_traces",
+        "feedback_events",
+        "drift_reports",
+        "health_signals",
+        "scheduled_jobs",
+        "rate_limit_counters",
         "alembic_version",
     } <= tables
 

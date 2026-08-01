@@ -16,10 +16,11 @@ from importlib import metadata as importlib_metadata
 from pathlib import Path
 from typing import Annotated, Any
 
+import orjson
 import typer
 
 from auditlm_cli.exit_codes import ExitCode
-from auditlm_core.compare import ComparisonError, compare_runs
+from auditlm_core.compare import ComparisonError, compare_runs, metric_series
 from auditlm_core.datasets.loader import DatasetLoadError, validate_file
 from auditlm_core.policy.dsl import PolicySpecError, load_policy
 from auditlm_core.policy.gate import evaluate_gate
@@ -33,6 +34,7 @@ from auditlm_core.schemas.enums import Decision
 from auditlm_core.schemas.execution import TargetAdapter
 from auditlm_core.schemas.ids import PolicyId, ProjectId
 from auditlm_core.schemas.judge import JudgeReliabilityCertificate, PanelSpec, RubricSpec
+from auditlm_core.schemas.monitoring import HealthStatus, ProductionTraceRecord, TraceSource
 from auditlm_core.targets.callable_target import CallableTarget
 from auditlm_core.targets.http_target import HTTPTarget
 from auditlm_evaluators.judge import (
@@ -44,6 +46,18 @@ from auditlm_evaluators.judge import (
     load_gold_set,
 )
 from auditlm_evaluators.registry import UnknownEvaluatorError, build_provider, get_evaluator
+from auditlm_monitor.drift import compute_drift_report
+from auditlm_monitor.health import compute_health_signal
+from auditlm_monitor.online_eval import (
+    DEFAULT_ONLINE_EVAL_EVALUATOR_CONFIG,
+    DEFAULT_ONLINE_EVAL_EVALUATOR_ID,
+    build_case_from_record,
+    extract_captured_content,
+    run_online_eval,
+    sample_trace_records,
+)
+from auditlm_monitor.rates import failure_rate, injection_rate
+from auditlm_otel.mapper import OtlpMappingError, map_otlp_traces, validate_payload_size
 from auditlm_redteam.attacker import AttackBudget
 from auditlm_redteam.prompts import REDTEAM_JUDGE_RUBRIC
 from auditlm_redteam.runner import RedTeamRunConfig, run_redteam
@@ -56,6 +70,12 @@ _EXIT_CODE_BY_DECISION = {
     Decision.PASS_: ExitCode.PASS,
     Decision.WARN: ExitCode.WARN,
     Decision.BLOCK: ExitCode.BLOCK,
+}
+
+_EXIT_CODE_BY_HEALTH_STATUS = {
+    HealthStatus.HEALTHY: ExitCode.PASS,
+    HealthStatus.DEGRADING: ExitCode.WARN,
+    HealthStatus.ROLLBACK_RECOMMENDED: ExitCode.BLOCK,
 }
 
 _JUDGE_EVALUATOR_IDS = frozenset({"rubric_judge", "jury", "rag_claims", "agent_goal_completion"})
@@ -600,6 +620,215 @@ def redteam(
         typer.echo(render_terminal_summary(outcome.regression_run, outcome.regression_gate, None))
         raise typer.Exit(code=int(_exit_code_for_decision(outcome.regression_gate)))
     raise typer.Exit(code=int(ExitCode.PASS))
+
+
+def _parse_window_days(window: str) -> int:
+    stripped = window.strip().lower()
+    if stripped.endswith("d") and stripped[:-1].isdigit():
+        return int(stripped[:-1])
+    raise ValueError(f"--window must look like '7d' (days), got {window!r}")
+
+
+@app.command()
+def monitor(
+    ingest: Annotated[
+        Path,
+        typer.Option(
+            "--ingest", help="Path to an OTLP JSON payload file (gen_ai.* or OpenInference)."
+        ),
+    ],
+    window: Annotated[str, typer.Option("--window", help="Rolling window size, e.g. '7d'.")] = "7d",
+    output_dir: Annotated[
+        Path,
+        typer.Option(
+            "--output-dir", help="Directory for the online-eval, drift, and health reports."
+        ),
+    ] = Path(".auditlm/monitor"),
+    project_id: Annotated[str, typer.Option("--project-id")] = "local",
+    sample_fraction: Annotated[
+        float,
+        typer.Option("--sample-fraction", help="Fraction of mapped traces sampled for eval."),
+    ] = 0.15,
+    min_samples: Annotated[
+        int, typer.Option("--min-samples", help="Minimum mapped traces required to evaluate.")
+    ] = 1,
+    seed: Annotated[int, typer.Option("--seed", help="Sampling RNG seed.")] = 0,
+    content_capture: Annotated[
+        bool,
+        typer.Option(
+            "--content-capture/--no-content-capture",
+            help="Extract gen_ai.prompt/completion attributes for real grading "
+            "(ADR 0006/0008 explicit opt-in).",
+        ),
+    ] = False,
+    baseline: Annotated[
+        Path | None,
+        typer.Option(
+            "--baseline", help="A prior 'auditlm monitor' run's report to compute drift against."
+        ),
+    ] = None,
+    policy_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--policy",
+            help="A ReleasePolicy document (JSON syntax). Defaults to guards-only plus one "
+            "health/drift rule.",
+        ),
+    ] = None,
+    ks_alpha: Annotated[float, typer.Option("--ks-alpha")] = 0.05,
+) -> None:
+    """Ingest an OTLP JSON payload offline, sample and run online evaluation (reusing the
+    existing evaluators/judge via run_suite, unmodified), compute drift against an optional prior
+    baseline window, and emit a continuous health/rollback signal — the local, no-service
+    equivalent of Phase 8's OTLP-ingest-to-health-signal production feedback loop (ADR 0016).
+    Never executes a rollback or deploy — a signal only.
+    """
+    try:
+        window_days = _parse_window_days(window)
+    except ValueError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        raw = ingest.read_bytes()
+    except OSError as exc:
+        typer.echo(f"error: could not read {ingest}: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        validate_payload_size(raw)
+        payload = orjson.loads(raw)
+        mapped = map_otlp_traces(payload, project_id=project_id)
+    except (OtlpMappingError, orjson.JSONDecodeError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    if len(mapped) < min_samples:
+        typer.echo(
+            f"error: only {len(mapped)} trace(s) mapped from {ingest}, need at least {min_samples}"
+        )
+        raise typer.Exit(code=int(ExitCode.ERROR))
+
+    now = datetime.now(UTC)
+    records = [
+        ProductionTraceRecord(
+            id=f"ptrace_{trace.trace_id}",
+            trace=trace,
+            source=TraceSource(source),
+            ingested_at=now,
+        )
+        for trace, source in mapped
+    ]
+    sampled = sample_trace_records(records, fraction=sample_fraction, seed=seed)
+
+    cases = []
+    results = []
+    for record in sampled:
+        input_content: dict[str, Any] = {}
+        output_content: dict[str, Any] = {}
+        if content_capture:
+            extracted_input, extracted_output = extract_captured_content(record.trace)
+            input_content = extracted_input or {}
+            output_content = extracted_output or {}
+        case, result = build_case_from_record(
+            record, input_content=input_content, output_content=output_content
+        )
+        cases.append(case)
+        results.append(result)
+
+    try:
+        evaluator = get_evaluator(
+            DEFAULT_ONLINE_EVAL_EVALUATOR_ID, dict(DEFAULT_ONLINE_EVAL_EVALUATOR_CONFIG)
+        )
+    except UnknownEvaluatorError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    window_run = run_online_eval(
+        cases, results, [evaluator], output_dir=output_dir, project_id=project_id
+    )
+
+    try:
+        policy = _load_policy_or_default(policy_path, project_id)
+    except (PolicySpecError, OSError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+    if policy_path is None:
+        # Mirrors apps/api's service-mode default (tasks.py::_default_health_policy) — a drifted
+        # metric actually surfaces in the health signal even with no operator-authored policy.
+        policy = policy.model_copy(
+            update={"spec": {"healthDriftRules": [{"id": "default", "metric": "any"}]}}
+        )
+
+    window_start = window_run.started_at
+    window_end = window_run.completed_at or window_run.started_at
+
+    drift_report = None
+    if baseline is not None:
+        try:
+            baseline_run = load_run_report(baseline)
+        except ValueError as exc:
+            typer.echo(f"error: {exc}")
+            raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+        baseline_cases = baseline_run.metadata.get("cases", [])
+        baseline_findings = baseline_run.metadata.get("findings", [])
+        current_cases = window_run.metadata["cases"]
+        current_findings = window_run.metadata["findings"]
+        metric_ids = [DEFAULT_ONLINE_EVAL_EVALUATOR_ID]
+        drift_report = compute_drift_report(
+            project_id=project_id,
+            baseline_window=(
+                baseline_run.started_at,
+                baseline_run.completed_at or baseline_run.started_at,
+            ),
+            current_window=(window_start, window_end),
+            baseline_metrics={m: metric_series(baseline_cases, m) for m in metric_ids},
+            current_metrics={m: metric_series(current_cases, m) for m in metric_ids},
+            baseline_failure_rate=failure_rate(baseline_cases),
+            current_failure_rate=failure_rate(current_cases),
+            baseline_injection_rate=injection_rate(baseline_cases, baseline_findings),
+            current_injection_rate=injection_rate(current_cases, current_findings),
+            ks_alpha=ks_alpha,
+        )
+        # Deliberately not named "*.report.json" — that glob is how load_run_report finds "the"
+        # run report in a directory (used by --baseline itself); a same-directory drift/health
+        # artifact matching it too would make a later `--baseline <this output_dir>` ambiguous.
+        drift_path = output_dir / f"{drift_report.id}.drift-report.json"
+        drift_path.write_text(json.dumps(drift_report.model_dump(mode="json"), indent=2))
+
+    signal = compute_health_signal(
+        window_run,
+        policy,
+        project_id=project_id,
+        window_start=window_start,
+        window_end=window_end,
+        drift=drift_report,
+    )
+    signal_path = output_dir / f"{signal.id}.health-signal.json"
+    signal_path.write_text(json.dumps(signal.model_dump(mode="json"), indent=2))
+
+    # The window run's own report — written so a later invocation can pass it as --baseline.
+    gate = evaluate_gate(window_run, policy, comparison=None)
+    run_report_path = output_dir / f"{window_run.id}.report.json"
+    write_json_report(window_run, gate, run_report_path, None)
+
+    typer.echo(
+        f"monitor: {len(mapped)} trace(s) mapped ({window_days}d window), "
+        f"{len(sampled)} sampled for evaluation"
+    )
+    typer.echo(f"health signal: {signal.status.value}")
+    for reason in signal.reasons:
+        typer.echo(f"  - {reason}")
+    if drift_report is not None:
+        drifted = [m.metric for m in drift_report.metrics if m.drifted]
+        typer.echo(
+            f"drift: {len(drifted)} metric(s) drifted"
+            + (f" ({', '.join(drifted)})" if drifted else "")
+        )
+    typer.echo(f"reports written under: {output_dir}")
+
+    raise typer.Exit(code=int(_EXIT_CODE_BY_HEALTH_STATUS[signal.status]))
 
 
 _IngestKind = str  # "reports" | "policy" | "certificate" | "review-queue"

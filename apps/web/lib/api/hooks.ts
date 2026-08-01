@@ -19,6 +19,8 @@ export const queryKeys = {
   runRequests: ["run-requests"] as const,
   me: (apiKey: string | null) => ["me", apiKey] as const,
   apiKeys: ["admin", "keys"] as const,
+  healthSignals: ["health-signals"] as const,
+  driftReports: ["drift-reports"] as const,
 };
 
 export function useRuns() {
@@ -142,4 +144,13 @@ export function useRevokeApiKey() {
     mutationFn: (id: string) => api.revokeApiKey(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys }),
   });
+}
+
+/** ADR 0016 — the production feedback loop's health/drift read surface. */
+export function useHealthSignals() {
+  return useQuery({ queryKey: queryKeys.healthSignals, queryFn: api.getHealthSignals });
+}
+
+export function useDriftReports() {
+  return useQuery({ queryKey: queryKeys.driftReports, queryFn: api.getDriftReports });
 }

@@ -1,0 +1,79 @@
+{
+  "id": "health_a407a0cd137f",
+  "project_id": "prod-support-bot",
+  "window_start": "2026-07-18T13:45:07.827110Z",
+  "window_end": "2026-07-25T13:45:07.827110Z",
+  "status": "healthy",
+  "reasons": [
+    "all cases passed"
+  ],
+  "rule_outcomes": [
+    {
+      "rule": "no_critical_failures",
+      "family": "guard",
+      "passed": true,
+      "applicable": true,
+      "reason": "",
+      "evidence_refs": [],
+      "metadata": {}
+    },
+    {
+      "rule": "no_other_failures",
+      "family": "guard",
+      "passed": true,
+      "applicable": true,
+      "reason": "",
+      "evidence_refs": [],
+      "metadata": {}
+    },
+    {
+      "rule": "no_untrusted_judge_results",
+      "family": "guard",
+      "passed": true,
+      "applicable": true,
+      "reason": "",
+      "evidence_refs": [],
+      "metadata": {}
+    },
+    {
+      "rule": "no_excessive_abstention",
+      "family": "guard",
+      "passed": true,
+      "applicable": true,
+      "reason": "",
+      "evidence_refs": [],
+      "metadata": {}
+    },
+    {
+      "rule": "no_critical_findings",
+      "family": "guard",
+      "passed": true,
+      "applicable": true,
+      "reason": "",
+      "evidence_refs": [],
+      "metadata": {}
+    },
+    {
+      "rule": "minimum_cases",
+      "family": "guard",
+      "passed": true,
+      "applicable": true,
+      "reason": "40 case(s) executed, meeting the policy's minimum",
+      "evidence_refs": [],
+      "metadata": {}
+    },
+    {
+      "rule": "health_drift:default",
+      "family": "health_drift",
+      "passed": true,
+      "applicable": false,
+      "reason": "no drift report supplied \u2014 health/drift rule for 'any' not evaluated",
+      "evidence_refs": [],
+      "metadata": {}
+    }
+  ],
+  "drift_report_id": null,
+  "gate_decision_id": "gate_01c5bf752411",
+  "evaluated_at": "2026-08-01T13:45:07.828457Z",
+  "metadata": {}
+}

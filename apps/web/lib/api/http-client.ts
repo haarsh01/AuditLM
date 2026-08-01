@@ -18,6 +18,8 @@ import { getStoredApiKey } from "@/lib/api/key-store";
 import type { CaseEvidence } from "@/lib/api/types";
 import type {
   ApiKeySummary,
+  DriftReport,
+  HealthSignal,
   PolicyView,
   PrincipalView,
   RunRequestStatus,
@@ -290,5 +292,13 @@ export const httpApi: ApiClient = {
       method: "DELETE",
     });
     return toApiKeySummary(raw);
+  },
+
+  async getHealthSignals() {
+    return request<HealthSignal[]>("/health-signals");
+  },
+
+  async getDriftReports() {
+    return request<DriftReport[]>("/drift-reports");
   },
 };

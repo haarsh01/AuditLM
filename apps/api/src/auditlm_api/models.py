@@ -197,6 +197,96 @@ class RedTeamRequestRow(Base):
     )
 
 
+class ProductionTraceRow(Base):
+    """One ingested production trace (Phase 8, ADR 0016) — mirrors ``RunRow``'s "indexed columns
+    + one JSONB blob" shape. ``data`` holds the full, byte-faithful ``ProductionTraceRecord``."""
+
+    __tablename__ = "production_traces"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    project_id: Mapped[str] = mapped_column(String, index=True)
+    trace_id: Mapped[str] = mapped_column(String, index=True)
+    source: Mapped[str] = mapped_column(String)
+    status: Mapped[str] = mapped_column(String)
+    sampled_for_eval: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    ingested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class FeedbackEventRow(Base):
+    """A production human feedback event (Phase 8, ADR 0016) attached to a trace/case."""
+
+    __tablename__ = "feedback_events"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    trace_id: Mapped[str] = mapped_column(String, index=True)
+    case_id: Mapped[str | None] = mapped_column(String, index=True)
+    kind: Mapped[str] = mapped_column(String)
+    label: Mapped[str | None] = mapped_column(String)
+    reviewer: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class DriftReportRow(Base):
+    """A rolling-window drift report (Phase 8, ADR 0016)."""
+
+    __tablename__ = "drift_reports"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    project_id: Mapped[str] = mapped_column(String, index=True)
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class HealthSignalRow(Base):
+    """A continuous health/rollback signal (Phase 8, ADR 0016) — never an executed action."""
+
+    __tablename__ = "health_signals"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    project_id: Mapped[str] = mapped_column(String, index=True)
+    status: Mapped[str] = mapped_column(String, index=True)
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    drift_report_id: Mapped[str | None] = mapped_column(String)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class ScheduledJobRow(Base):
+    """An operator/admin-configured recurring job (Phase 8, ADR 0016), dispatched by
+    ``tasks.run_due_scheduled_jobs_task`` via Celery beat. ``last_run_at`` (an operational field
+    with no equivalent on the core ``ScheduledJobConfig`` schema, exactly like ``RunRow`` carries
+    extra indexed columns beyond ``EvalRun``) is how due-ness is computed:
+    ``last_run_at is None or now - last_run_at >= cadence_seconds``."""
+
+    __tablename__ = "scheduled_jobs"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    kind: Mapped[str] = mapped_column(String)
+    target_key: Mapped[str] = mapped_column(String, default="")
+    target_url: Mapped[str] = mapped_column(String, default="")
+    cadence_seconds: Mapped[int] = mapped_column(Integer, default=86400)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    project_id: Mapped[str] = mapped_column(String, default="default")
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class RateLimitCounterRow(Base):
+    """Fixed-window rate-limit counter (Phase 8) — one row per (principal, action, window),
+    incremented atomically via an upsert (``rate_limit.py``). Closes the ingestion rate-limit gap
+    ADR 0013/0014 flagged and left open."""
+
+    __tablename__ = "rate_limit_counters"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    principal_id: Mapped[str] = mapped_column(String, index=True)
+    action: Mapped[str] = mapped_column(String)
+    bucket_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 __all__ = [
     "RunRow",
     "FindingRow",
@@ -208,4 +298,10 @@ __all__ = [
     "ApiKeyRow",
     "AuditLogRow",
     "RedTeamRequestRow",
+    "ProductionTraceRow",
+    "FeedbackEventRow",
+    "DriftReportRow",
+    "HealthSignalRow",
+    "ScheduledJobRow",
+    "RateLimitCounterRow",
 ]

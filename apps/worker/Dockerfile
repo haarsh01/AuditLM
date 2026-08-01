@@ -9,6 +9,7 @@ WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
 COPY packages ./packages
+COPY integrations/otel ./integrations/otel
 COPY apps/api ./apps/api
 
 RUN uv sync --frozen --no-dev

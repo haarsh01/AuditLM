@@ -1,0 +1,97 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          { "key": "service.name", "value": { "stringValue": "support-bot" } }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": { "name": "gen_ai" },
+          "spans": [
+            {
+              "traceId": "trace0000000000000000000000000001",
+              "spanId": "span000000000001",
+              "name": "chat claude-sonnet-5",
+              "startTimeUnixNano": "1767225600000000000",
+              "endTimeUnixNano": "1767225601200000000",
+              "status": { "code": 1 },
+              "attributes": [
+                { "key": "gen_ai.operation.name", "value": { "stringValue": "chat" } },
+                { "key": "gen_ai.system", "value": { "stringValue": "anthropic" } },
+                { "key": "gen_ai.request.model", "value": { "stringValue": "claude-sonnet-5" } },
+                { "key": "gen_ai.response.model", "value": { "stringValue": "claude-sonnet-5" } },
+                { "key": "gen_ai.usage.input_tokens", "value": { "intValue": "412" } },
+                { "key": "gen_ai.usage.output_tokens", "value": { "intValue": "128" } }
+              ]
+            },
+            {
+              "traceId": "trace0000000000000000000000000001",
+              "spanId": "span000000000002",
+              "parentSpanId": "span000000000001",
+              "name": "execute_tool lookup_order",
+              "startTimeUnixNano": "1767225600300000000",
+              "endTimeUnixNano": "1767225600450000000",
+              "status": { "code": 1 },
+              "attributes": [
+                { "key": "gen_ai.operation.name", "value": { "stringValue": "execute_tool" } },
+                { "key": "gen_ai.tool.name", "value": { "stringValue": "lookup_order" } }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          { "key": "service.name", "value": { "stringValue": "rag-assistant" } }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": { "name": "openinference" },
+          "spans": [
+            {
+              "traceId": "trace0000000000000000000000000002",
+              "spanId": "span000000000010",
+              "name": "rag_chain",
+              "startTimeUnixNano": "1767225700000000000",
+              "endTimeUnixNano": "1767225701500000000",
+              "status": { "code": 1 },
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "CHAIN" } }
+              ]
+            },
+            {
+              "traceId": "trace0000000000000000000000000002",
+              "spanId": "span000000000011",
+              "parentSpanId": "span000000000010",
+              "name": "retrieve",
+              "startTimeUnixNano": "1767225700100000000",
+              "endTimeUnixNano": "1767225700600000000",
+              "status": { "code": 1 },
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "RETRIEVER" } }
+              ]
+            },
+            {
+              "traceId": "trace0000000000000000000000000002",
+              "spanId": "span000000000012",
+              "parentSpanId": "span000000000010",
+              "name": "llm",
+              "startTimeUnixNano": "1767225700650000000",
+              "endTimeUnixNano": "1767225701400000000",
+              "status": { "code": 1 },
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "LLM" } },
+                { "key": "llm.model_name", "value": { "stringValue": "claude-sonnet-5" } }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

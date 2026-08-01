@@ -1,6 +1,6 @@
-# Phase 6B/6C/6D (ADR 0012/0013/0014): Postgres + Redis + the API + the async worker + the web
-# app, wired so the dashboard runs on live ingested *and* server-side-triggered data instead of
-# static fixtures. `docker compose up -d`, then:
+# Phase 6B/6C/6D/8 (ADR 0012/0013/0014/0016): Postgres + Redis + the API + the async worker + the
+# Celery beat scheduler + the web app, wired so the dashboard runs on live ingested *and*
+# server-side-triggered data instead of static fixtures. `docker compose up -d`, then:
 #   1. Bootstrap the first admin key (once, ADR 0014):
 #        docker compose exec api uv run --no-sync auditlm bootstrap-admin-key
 #      (requires AUDITLM_API_ADMIN_BOOTSTRAP_KEY to be set — see .env.example.) Sign in on the
@@ -65,6 +65,21 @@ services:
     environment: *api_env
     volumes:
       - auditlm-artifacts:/data/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Phase 8 (ADR 0016, §5g): fires `run_due_scheduled_jobs` on a fixed cadence, which itself
+  # enqueues due eval-suite/red-team/monitor-cycle jobs onto the same `worker` above — same image,
+  # just `celery beat` instead of `celery worker` (mirrors the worker/api "one codebase" split).
+  beat:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    command: ["celery", "-A", "auditlm_api.celery_app.celery_app", "beat", "--loglevel=INFO"]
+    environment: *api_env
     depends_on:
       db:
         condition: service_healthy

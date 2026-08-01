@@ -2,8 +2,10 @@
 
 > Living status tracker. Update this file as part of every task, not after.
 
-**Current phase: Phase 7 — Security & red-team expansion (complete).**
-**Last updated:** 2026-07-31.
+**Current phase: Phase 8 — Production feedback loop (complete). The blueprint roadmap is complete —
+see "Next recommended task" at the end of this file for the remaining, explicitly-deferred backlog
+(not further phases).**
+**Last updated:** 2026-08-01.
 
 ---
 
@@ -22,7 +24,7 @@
 | 6C | Async worker (server-side runs) + object storage | YES | ☑ Complete — local quality gate green |
 | 6D | RBAC (per-principal API keys + roles + audit log) | YES | ☑ Complete — local quality gate green |
 | 7 | Security & red-team expansion (OWASP catalog) | No | ☑ Complete — local quality gate green |
-| 8 | Production feedback loop (OTLP, drift, promotion) | No | ☐ |
+| 8 | Production feedback loop (OTLP, drift, promotion) | No | ☑ Complete — local quality gate green |
 
 ---
 
@@ -850,6 +852,165 @@ reimplements — the Phase 4 capability/provenance detectors, the certified judg
   `evals/adversarial/` directory untouched.
 - **ADR 0015** (`docs/adr/0015-red-team-engine-and-confirmed-exploit-gating.md`).
 
+## Done in Phase 8
+
+The production feedback loop — the final phase in the blueprint roadmap (`CLAUDE.md` §7). Ingests
+production `gen_ai.*` OTLP traces, evaluates a sample with the *existing* evaluators + certified
+judge via `run_suite`, detects drift over rolling windows (PSI/KS, math verified against
+hand-computed fixtures), captures real failures as reproducible eval cases via the *existing*
+`HumanAnnotation` review queue, closes the calibration-drift loop by feeding real feedback into
+Phase 2's `calibrate_judge` unmodified, and emits a continuous health/rollback **signal** (never an
+auto-rollback) by reusing `evaluate_gate` via one additive DSL rule. See ADR 0016. Reuses — never
+reimplements — `Trace`/`Span` (ADR 0001), every evaluator + the certified judge, `run_suite`,
+`evaluate_gate`, Phase 5 stats (`cohens_d_independent`, one small addition) and comparison patterns,
+Phase 7's regression-capture pattern (generalized from confirmed exploits to any flagged production
+case), `TestCase`, `HumanAnnotation`, `JudgeReliabilityCertificate`, the 6C worker + object storage,
+and 6D RBAC.
+
+- **OTLP ingestion, a mapper not a second trace model** (new workspace package `auditlm-otel`,
+  `integrations/otel/`): `map_otlp_traces` turns an OTLP/HTTP **JSON** `ExportTraceServiceRequest`
+  body into the canonical `Trace`/`Span` (ADR 0001) — `gen_ai.operation.name` selects `SpanKind`;
+  an `openinference.span.kind` attribute is checked first and overrides it when present, so a
+  payload mixing both instrumentations maps correctly. Pure stdlib/`orjson` — **no new dependency
+  anywhere in the repo** (only the JSON export format is accepted; protobuf/gRPC ingestion is a
+  documented, deferred backlog item). `trace_id`/`span_id` are opaque strings throughout — grouping
+  and parent-child linking only need them to be consistent within one payload. Bounded payload size
+  and spans-per-trace; fails closed (`OtlpMappingError`) on a structurally invalid payload.
+- **`POST /otlp/v1/traces`** (`apps/api/routers/monitor.py`): RBAC-gated (`Permission.WRITE`),
+  rate-limited (new `rate_limit.py` — see below), bounded payload size (checked against a declared
+  `Content-Length` before buffering, then re-checked against the actual byte count). Maps and
+  stores traces only (`production_traces` table) — sampling/evaluation/drift/health happen in the
+  scheduled monitor-cycle task, never synchronously in the ingest request, since an OTLP receiver
+  must stay fast and exporters retry aggressively on a slow endpoint. Content capture (extracting
+  `gen_ai.prompt`/`gen_ai.completion` or the OpenInference `input.value`/`output.value` equivalents
+  from a trace's root span) is opt-in (`AUDITLM_API_CONTENT_CAPTURE_ENABLED`, ADR 0006/0008) and,
+  when enabled, stored through the *existing* `ArtifactStore` exactly like `ReportCase.artifact_refs`
+  (ADR 0003/0013) — `Trace`/`Span` never carry raw content inline.
+- **Online/sampled evaluation** (new workspace package `auditlm-monitor`,
+  `packages/auditlm-monitor/`, module `online_eval.py`): `sample_trace_records` (deterministic given
+  a seed, the task's 10-20% default), `build_case_from_record`, and a `ReplayTarget` — a
+  `TargetAdapter` that returns a trace's already-recorded output instead of invoking a live
+  endpoint (grading production traffic must observe what happened, never re-execute it) — feed the
+  **unmodified** `run_suite` via a scratch on-disk dataset file, the same "materialize then call
+  run_suite" pattern Phase 7's regression suite already established. The default evaluator
+  (`DEFAULT_ONLINE_EVAL_EVALUATOR_ID`/`_CONFIG`, defined once and shared by `apps/api`'s registry
+  *and* the CLI) is `rubric_judge` — reference-free by necessity, `provider: "fake"` by default
+  (the same offline posture every other demo suite uses). A window run ingests through the
+  **existing** `ingest_report` under `suite_id="production-online-eval"` — it appears in `GET /runs`
+  and the dashboard's runs list with zero new persistence path.
+- **Drift detection, verified against hand-computed fixtures** (`auditlm_monitor.drift`):
+  `population_stability_index` (quantile-binned PSI) + `ks_2samp` (two-sample Kolmogorov-Smirnov,
+  the same asymptotic formula SciPy's `mode="asymp"` uses) + a new, small addition to Phase 5's
+  stats module, `cohens_d_independent` (distinct from `cohens_d_paired` — production drift compares
+  two different traffic windows, never the same request twice, so there's no pairing to exploit).
+  `DriftMetric.drifted` combines PSI (> 0.2) and the KS p-value (< `ks_alpha`) into one fixed,
+  documented boolean fact, mirroring `MetricComparison.statistically_significant`'s role for
+  `RegressionRule`. Every distributional function has a hand-computed or independently re-derived
+  known-answer test, including `_kolmogorov_q(1.0)` checked against its own exact series expansion
+  by hand — continuing the nDCG/effective-N verification discipline from Phases 2-3.
+  `auditlm_monitor.rates.failure_rate`/`injection_rate` compute the report's failure/
+  confirmed-exploit rate deltas from the same plain case/finding dicts `auditlm_core.policy.gate`
+  already reads (injection rate is a documented approximation — critical findings per case, capped
+  at 1.0 — since cases and findings aren't cross-referenceable by id in the plain report shape).
+- **Production failure → eval case** (`auditlm_monitor.capture`): Phase 7's confirmed-exploit
+  regression-capture pattern (content-derived stable case id via SHA-256, idempotent JSONL append)
+  generalized from confirmed exploits to *any* flagged production case (`is_flagged`: an outright
+  failure, a Finding, or an abstention). Routes into the **existing** `HumanAnnotation` review queue
+  (Phase 2's `pending_review`/`unassigned` sentinel, via the existing `ingest_annotation`) — visible
+  on the dashboard's Review Queue screen with **zero frontend change**, since that screen already
+  renders any `HumanAnnotation` generically. `promote_approved` only writes to the eval corpus once
+  a matching annotation is explicitly `label == "approve"`; the monitor cycle sweeps for approvals
+  every run.
+- **Feedback → judge re-certification** (`auditlm_monitor.feedback`): `POST /feedback` records a
+  thumbs/correction `FeedbackEvent`; `build_gold_set` batches feedback with known case/output
+  content into Phase 2's own `GoldCase` shape so a periodic run can call `calibrate_judge`
+  **unmodified**, refreshing the `JudgeReliabilityCertificate` from real production human labels —
+  closing the calibration-drift loop (a judge that silently drifted out of calibration is the
+  classic failure mode this catches).
+- **The health/rollback signal, reusing `evaluate_gate` unmodified** (`auditlm_monitor.health`):
+  `HealthDriftRule` (new, `auditlm_core.schemas.policy_spec`, mirrors `RedTeamRegressionRule`'s "the
+  stats already happened upstream" design — reuses `DriftMetric.drifted` directly, never re-derives
+  significance in the DSL layer) is wired into `evaluate_gate` via one new additive parameter,
+  `drift: DriftReport | None = None` (the same pattern `comparison` used in Phase 5).
+  `compute_health_signal` maps the resulting `Decision` onto a `HealthStatus`
+  (`PASS→healthy`, `WARN`/`INSUFFICIENT_EVIDENCE→degrading`, `BLOCK→rollback_recommended`) — every
+  pre-existing guard (critical Finding, untrusted judge, excessive abstention) already applies with
+  zero new code. `HealthSignal` is a **signal only** — nothing in this codebase ever calls a deploy
+  or rollback API. `apps/api/alerting.py` POSTs a breach summary to an operator-configured webhook,
+  SSRF-validated through the *same* allowlist (`ssrf.py`, ADR 0013 §7) every other service-mode
+  outbound request already uses.
+- **Scheduling, one static Celery beat entry** (`tasks.run_due_scheduled_jobs_task`, fired every
+  `AUDITLM_API_SCHEDULED_DISPATCH_INTERVAL_SECONDS` [default 60s]): decides which
+  `ScheduledJobConfig` rows (`GET/POST/DELETE /scheduled-jobs`, admin-only writes) are due on their
+  own independently-configured `cadence_seconds` and dispatches by composing the **existing**
+  trigger machinery verbatim — `kind="eval_suite"`/`"redteam"` create the same
+  `RunRequestRow`/`RedTeamRequestRow` a request-triggered run would and enqueue the exact same
+  `execute_run_task`/`execute_redteam_task`; `kind="monitor_cycle"` enqueues
+  `execute_monitor_cycle_task` directly. No custom Celery beat scheduler class, no new dependency.
+  This lands Phase 7's explicitly-deferred "continuous red-teaming." `docker-compose.yml` gains a
+  `beat` service (same image as `worker`, different command).
+- **Rate limiting, a new dependency-free gap-closer** (`apps/api/rate_limit.py`): a fixed-window
+  counter per `(principal, action)`, incremented atomically via a single Postgres upsert
+  (`INSERT ... ON CONFLICT DO UPDATE ... count = count + 1 RETURNING count`) — correct across
+  multiple API process replicas, no new dependency. Closes the ingestion rate-limit gap ADR
+  0013/0014 explicitly flagged and left open for `POST /runs`/`POST /redteam`; `POST /otlp/v1/traces`
+  and `POST /feedback` are the first endpoints to actually use it.
+- **New tables**: `production_traces`, `feedback_events`, `drift_reports`, `health_signals`,
+  `scheduled_jobs`, `rate_limit_counters` — migration `669500968ea4` (`alembic upgrade head`/
+  `downgrade base` both verified against real Postgres, and covered by the existing generic
+  migration test with the new table names added to its assertion).
+- **Frontend, additive-minimal**: one new page, `/monitor` (production health + drift view), two
+  new `lib/api/` methods (`getHealthSignals`/`getDriftReports`), real fixtures under
+  `apps/web/fixtures/monitor/` produced by actually calling `compute_drift_report`/
+  `compute_health_signal` against a deliberately-seeded pass-rate drop (not hand-typed numbers,
+  matching the existing fixture convention) — a healthy baseline and a rollback-recommended current
+  window with a real drifted metric and a critical Finding. The production-failure review surface
+  needed **no** frontend change at all (see "Production failure → eval case" above). Found and fixed
+  one small pre-existing gap while building this: `RuleOutcomeList`'s `FAMILY_LABEL` lookup was a
+  closed `Record` keyed by the frontend's generated (and already-stale-since-Phase-7) `Family`
+  union, silently rendering blank for "redteam" and now "health_drift" — changed to a permissive
+  lookup with a text fallback so any current or future family renders its own name.
+- **CLI**: `auditlm monitor --ingest <otlp.json> --window 7d --output-dir DIR [--baseline DIR]
+  [--content-capture] [--sample-fraction F] [--min-samples N] [--seed N] [--policy PATH]
+  [--project-id ID] [--ks-alpha F]` — the local, no-service equivalent of the OTLP-ingest-to-
+  health-signal loop: maps the payload offline, samples, runs online eval via the same
+  `run_online_eval`, optionally computes drift against a prior invocation's output directory
+  (`--baseline`, via the existing `load_run_report`), and emits `<id>.health-signal.json`/
+  `<id>.drift-report.json` (deliberately **not** named `*.report.json` — a real bug caught and
+  fixed during this phase: that glob is how `load_run_report` finds "the" run report in a
+  directory, so a same-directory health/drift artifact matching it made a later `--baseline
+  <output-dir>` ambiguous) alongside the run's own `<id>.report.json`. Exit code mirrors the health
+  status (healthy/degrading/rollback_recommended → PASS/WARN/BLOCK). Base CLI dependency (no
+  `[service]` extra needed), since `auditlm-otel`/`auditlm-monitor` don't depend on `apps/api`.
+- **Tests**: new core-package tests — `tests/unit/test_otel_mapper.py` (14),
+  `test_monitor_drift.py` (16, hand-computed PSI/KS fixtures), `test_monitor_online_eval.py` (13,
+  incl. `extract_captured_content`), `test_monitor_capture.py` (13, incl. an end-to-end
+  promoted-case-through-real-`run_suite`+`evaluate_gate` proof), `test_monitor_feedback.py` (8,
+  incl. a real `calibrate_judge` proof), `test_monitor_health.py` (6), `test_health_drift_gate.py`
+  (11), `test_cli_monitor.py` (7, incl. the literal acceptance command, `--baseline` drift end to
+  end, and `--content-capture`) — plus factory/round-trip/Hypothesis coverage for every new schema.
+  New `apps/api` tests — OTLP ingest contract (9), feedback contract (4), monitor reads contract
+  (7), scheduled-jobs contract (7), rate limiter (5), alerting (7), monitor-cycle task (7, incl.
+  capture→promote and alert-on-breach), scheduled-dispatch task (7). 3 new Playwright e2e tests
+  (`tests/e2e/monitor.spec.ts`) — 28 e2e tests total (25 pre-existing), all green. **674 core
+  tests passing** (`uv run pytest -q`) and **154 `apps/api` tests passing** (`uv run pytest -q
+  apps/api`) — 828 Python tests total. `ruff check`, `ruff format --check`, and
+  `mypy --strict` clean across the whole repo (207 source files); `tsc --noEmit`, `eslint`, and
+  `next build` clean on
+  the frontend (a pre-existing, already-documented `React.act` failure in the *unrelated* pre-6D
+  vitest component suite reproduces identically with this phase's changes stashed out — confirmed
+  environmental, not introduced here). `alembic upgrade head`/`downgrade base` verified against real
+  Postgres. The literal acceptance command (`auditlm monitor --ingest examples/otlp/sample_traces.json
+  --window 7d --output-dir .auditlm`) run for real.
+- **ADR 0016** (`docs/adr/0016-production-feedback-loop-and-otlp-ingestion.md`).
+- **Also fixed while verifying the tree before this phase's own work began**: `apps/api/routers/
+  runs.py` still imported the deleted `require_token_for_reads` and never picked up
+  `require_permission`/`Permission` from the Phase 6D RBAC migration — every other router had
+  already been migrated; this one was missed and would have been an `ImportError` at import time
+  (caught by `ruff check`, not by the pre-existing test suite, since nothing had imported the
+  service app fresh enough to hit it). Fixed as part of committing the pre-existing Phase 6C/6D/7
+  work that had accumulated uncommitted before Phase 8 began.
+
 ## Known limitations / deferred
 
 - **Resolved in Phase 5** (see "Done in Phase 5" below): `GateDecision.rule_outcomes` is now typed
@@ -1037,35 +1198,72 @@ reimplements — the Phase 4 capability/provenance detectors, the certified judg
   realism or coverage of the full attack catalog's 9 entries (most of the catalog's other attacks
   have no matching trigger in this specific demo target and will correctly report unconfirmed
   against it).
+- **Phase 8**: OTLP ingestion accepts the JSON export format only — no protobuf/gRPC — a deliberate,
+  documented scope bound (see ADR 0016), not an oversight; an operator whose collector can't emit
+  JSON needs a small adapter in front of `POST /otlp/v1/traces`.
+- **Phase 8**: no automatic content redaction — `AUDITLM_API_CONTENT_CAPTURE_ENABLED` extracts and
+  stores `gen_ai.prompt`/`gen_ai.completion` (or the OpenInference equivalents) verbatim through the
+  existing `ArtifactStore`; ADR 0008's `redact` hook remains an optional, caller-supplied callable
+  with no built-in scrubber anywhere in this repo (true since Phase 2, not introduced here) — an
+  operator wanting automatic PII redaction on captured production content needs to supply that hook
+  themselves.
+- **Phase 8**: `injection_rate` is an approximation (critical findings per case, capped at 1.0), not
+  an exact per-case rate — the plain report case shape has no `case_execution_id` to join a
+  `Finding` back to a specific case by id (a pre-existing gap from Phase 6B, not introduced here;
+  see ADR 0016's "alternatives considered").
+- **Phase 8**: PSI (> 0.2) and KS-significance (`ks_alpha`, default 0.05) drift thresholds are fixed
+  and global — there is no per-metric override, mirroring the same limitation Phase 5's
+  `compare_runs` already has for its own reference effect size/power target.
+- **Phase 8**: scheduling has no per-job history/audit trail beyond `ScheduledJobRow.last_run_at`
+  (a single timestamp, overwritten each run) — a full run history is already visible indirectly via
+  `GET /runs`/`GET /run-requests`/`GET /redteam-requests` for `eval_suite`/`redteam` jobs, but there
+  is no dedicated "this scheduled job's last 10 firings" view.
+- **Phase 8**: no per-principal rate limiting distinct from the new `(principal, action)` fixed
+  window on `POST /otlp/v1/traces`/`POST /feedback` specifically — `POST /runs`/`POST /redteam`
+  still have no rate limit at all (the same gap ADR 0014 already left open, still true).
+- **Phase 8**: the default `ONLINE_EVAL_EVALUATORS`/CLI judge config has no configured Reliability
+  Certificate, so every online-eval window's guard-only gate decision is `WARN`
+  (`no_untrusted_judge_results`) even when every sampled case scores well — expected (the same
+  Phase 2 invariant every other unconfigured judge in this repo already has), not a Phase 8 defect;
+  an operator supplies `certificate_path` in the registry config to change this.
+- **Phase 8**: this sandbox had both Docker and Node/pnpm unavailable via the default `PATH` in
+  earlier phases' sessions; this phase's frontend work was fully verified for real once a working
+  Node 20 + pnpm toolchain was located (`tsc --noEmit`, `eslint`, `next build`, and the full 28-test
+  Playwright suite all green) — `docker compose up -d && ./scripts/smoke_service_mode.sh` itself
+  remains unverified in *this* sandbox specifically (same standing Docker gap Phase 6B/6C already
+  documented; not re-tested this phase since nothing in `docker-compose.yml`'s existing services
+  changed beyond adding the new `beat` service and two `COPY integrations/otel` lines to
+  `apps/api/Dockerfile`/`apps/worker/Dockerfile`).
 
 ## Next recommended task
 
-**Phase 8 — production feedback loop (OTLP, drift, promotion).**
-Phase 7 (`packages/auditlm-redteam` + minimal `apps/api`/`apps/cli` glue) is complete: an
-OWASP-organized attack catalog, a bounded black-box multi-turn adaptive attacker, objective-first
-exploit confirmation (Phase 4 detectors, then the certified judge — never a raw opinion), ASR
-reported with effort/consistency/severity per category, confirmed exploits captured as a
-mutation-hardened regression suite that runs through the real `run_suite`/gate pipeline, and one
-additive, significance-free gate rule for ASR regressions — all with zero change to any existing
-contract shape, Phase 4 detector, or core schema. This closes out the last of the originally-listed
-Phase 6-adjacent options (`CLAUDE.md` §7's phase table); the remaining, final phase is:
+**There is no next phase — the blueprint roadmap (`CLAUDE.md` §7) is complete.** Phase 8 (the
+production feedback loop: OTLP ingestion, sampled online evaluation, drift detection, production-
+failure capture and promotion, feedback-driven judge re-certification, and the continuous
+health/rollback signal — see "Done in Phase 8" above and ADR 0016) closes out the last row in
+`CLAUDE.md` §7's phase table.
 
-- **Phase 8 — production feedback loop** (OTLP/GenAI-semantic-convention trace ingestion from real
-  deployments, drift detection against the calibration/regression baselines Phases 2/5 already
-  established, and a promotion workflow that ties a gate `Decision` to an actual release action) —
-  the last row in `CLAUDE.md` §7's phase table. `findings` already has its own indexed table
-  (Phase 6B) and the red-team regression suite (Phase 7) already gives this phase a second
-  concrete "did behavior change since baseline" signal to reconcile production drift against,
-  alongside Phase 5's offline comparison.
+What remains is the explicitly-deferred backlog — each item below was scoped out of a specific
+phase's task on purpose, documented in that phase's own "Known limitations" bullets and/or its
+ADR's Forward-compat section, and is "whenever worth it," not a numbered roadmap phase:
 
-Read the relevant sections of `docs/AUDITLM_RESEARCH_AND_BUILD_BLUEPRINT.md` for Phase 8's full
-spec before scoping a task, and record an ADR before any irreversible ingestion/storage decision
-(e.g. a new time-series store, a retention policy, or a trace-sampling strategy), per `CLAUDE.md`
-§3's "one phase at a time" rule — do not build the whole feedback loop in one pass; a first bounded
-slice (e.g. OTLP ingestion + a single drift metric, with promotion deferred) is preferable to a
-full end-to-end implementation with no evidence artifact behind it.
+- Multi-tenant/SSO/OIDC/password-based login (deferred since Phase 6D, ADR 0014).
+- White-box/gradient attacks and a cross-session "learning" attacker (deferred since Phase 7, ADR
+  0015).
+- RAG index-freshness/context-trustworthiness scoring (deferred since Phase 3).
+- Iterative Dawid-Skene EM for jury panel weighting, in place of the current one-shot
+  gold-accuracy-plus-Pearson-correlation approximation (deferred since Phase 2 remainder).
+- Graceful per-member jury degradation (one flaky panel member currently fails the whole jury case
+  closed; deferred since Phase 2 remainder).
+- Per-case paired comparison in `ComparisonResult`/`MetricComparison` (today's schema carries only
+  aggregate statistics; deferred since Phase 5, revisited and re-deferred in Phase 7's ADR 0015).
+- Multi-agent OTLP semantic conventions (not yet standardized upstream as of this phase; deferred in
+  ADR 0016).
+- Protobuf/gRPC OTLP ingestion, automatic content redaction, an exact per-case injection-rate join,
+  per-metric drift thresholds, and a database-backed dynamic Celery beat scheduler (all deferred in
+  ADR 0016 — see "Known limitations" above and the ADR's Forward-compat section for the full list).
 
-Separately, `docker compose up -d && ./scripts/smoke_service_mode.sh` should still be re-verified
-for real on a machine with Docker whenever `apps/api`/`apps/worker` change materially (bootstrap an
-admin key first: `docker compose exec api uv run --no-sync auditlm bootstrap-admin-key`, per Phase
-6D) — this has not changed as a standing check, independent of which phase is active.
+Standing checks independent of phase: `docker compose up -d && ./scripts/smoke_service_mode.sh`
+should be re-verified for real on a machine with Docker whenever `apps/api`/`apps/worker` change
+materially (bootstrap an admin key first: `docker compose exec api uv run --no-sync auditlm
+bootstrap-admin-key`, per Phase 6D).

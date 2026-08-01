@@ -25,8 +25,10 @@ from auditlm_core.compare import metric_series
 from auditlm_core.schemas.comparison import ComparisonResult, MetricComparison
 from auditlm_core.schemas.entities import Policy
 from auditlm_core.schemas.ids import PolicyId, ProjectId
+from auditlm_core.schemas.monitoring import DriftReport
 from auditlm_core.schemas.policy_spec import (
     HardBlockRule,
+    HealthDriftRule,
     PolicySpec,
     PowerRule,
     RedTeamRegressionRule,
@@ -290,6 +292,66 @@ def evaluate_redteam_regressions(
     return outcomes
 
 
+def evaluate_health_drift_rules(
+    drift: DriftReport | None, rules: list[HealthDriftRule]
+) -> list[RuleOutcome]:
+    """Phase 8 (ADR 0016): flags a breach when a matching ``DriftMetric.drifted`` is ``True`` or
+    the report's failure/injection rate rose more than the rule's allowed increase. Like
+    ``evaluate_redteam_regressions``, this reads facts a prior computation
+    (``compute_drift_report``) already established — it never recomputes PSI/KS here."""
+    outcomes: list[RuleOutcome] = []
+    for rule in rules:
+        rule_name = f"health_drift:{rule.id}"
+        if drift is None:
+            outcomes.append(
+                RuleOutcome(
+                    rule=rule_name,
+                    family="health_drift",
+                    passed=True,
+                    applicable=False,
+                    reason=f"no drift report supplied — health/drift rule for {rule.metric!r} "
+                    "not evaluated",
+                )
+            )
+            continue
+
+        matching = [m for m in drift.metrics if rule.metric == "any" or m.metric == rule.metric]
+        drifted_metrics = [m for m in matching if m.drifted]
+        failure_breach = drift.failure_rate_delta > rule.max_failure_rate_increase
+        injection_breach = drift.injection_rate_delta > rule.max_injection_rate_increase
+        breached = bool(drifted_metrics) or failure_breach or injection_breach
+
+        reasons: list[str] = []
+        if drifted_metrics:
+            reasons.append(
+                f"{len(drifted_metrics)} metric(s) drifted: "
+                f"{', '.join(m.metric for m in drifted_metrics)}"
+            )
+        if failure_breach:
+            reasons.append(
+                f"failure rate rose {drift.failure_rate_delta:+.4f} "
+                f"(allowed +{rule.max_failure_rate_increase:.4f})"
+            )
+        if injection_breach:
+            reasons.append(
+                f"injection/exploit rate rose {drift.injection_rate_delta:+.4f} "
+                f"(allowed +{rule.max_injection_rate_increase:.4f})"
+            )
+        reason = "; ".join(reasons) if reasons else f"{rule.metric}: no drift or rate breach"
+
+        outcomes.append(
+            RuleOutcome(
+                rule=rule_name,
+                family="health_drift",
+                passed=not breached,
+                reason=reason,
+                evidence_refs=[f"drift_metric:{m.metric}" for m in drifted_metrics],
+                metadata={"severity": rule.severity} if breached else {},
+            )
+        )
+    return outcomes
+
+
 def evaluate_power_requirements(
     comparison: ComparisonResult | None, rules: list[PowerRule]
 ) -> list[RuleOutcome]:
@@ -353,5 +415,6 @@ __all__ = [
     "evaluate_requirements",
     "evaluate_regressions",
     "evaluate_redteam_regressions",
+    "evaluate_health_drift_rules",
     "evaluate_power_requirements",
 ]

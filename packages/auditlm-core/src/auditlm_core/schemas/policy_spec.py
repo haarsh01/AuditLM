@@ -114,6 +114,23 @@ class RedTeamRegressionRule(AuditLMModel):
     description: str = ""
 
 
+class HealthDriftRule(AuditLMModel):
+    """Phase 8 (ADR 0016): flags a production health/rollback signal from a computed
+    ``DriftReport``. Deliberately reuses ``DriftMetric.drifted`` — already computed from fixed,
+    documented PSI/KS thresholds (``auditlm_core.schemas.monitoring``) — rather than re-deriving
+    significance here, mirroring ``RedTeamRegressionRule``'s "the stats already happened
+    upstream" design. ``metric="any"`` (default) matches every ``DriftMetric`` in the report; a
+    named metric (an evaluator id) matches only that one. N/A (no breach) when no ``DriftReport``
+    is supplied to the gate — identical convention to ``RegressionRule``/``PowerRule``."""
+
+    id: str
+    metric: str = "any"
+    max_failure_rate_increase: float = 0.05
+    max_injection_rate_increase: float = 0.02
+    severity: Literal["warn", "block"] = "block"
+    description: str = ""
+
+
 class PowerRule(AuditLMModel):
     """The Phase 5 differentiator: ``metric`` (overall, or restricted to one ``slice``) must have
     been measured with at least ``min_power`` (against a conventional small real effect — see
@@ -162,6 +179,9 @@ class PolicySpec(AuditLMModel):
     redteam_regressions: list[RedTeamRegressionRule] = Field(
         default_factory=list, alias="redteamRegressions"
     )
+    health_drift_rules: list[HealthDriftRule] = Field(
+        default_factory=list, alias="healthDriftRules"
+    )
 
 
 class RuleOutcome(AuditLMModel):
@@ -169,7 +189,9 @@ class RuleOutcome(AuditLMModel):
     decision (blueprint §17.3 step 9, "persist all rule outcomes, not only the final decision")."""
 
     rule: str
-    family: Literal["guard", "hard_block", "requirement", "regression", "power", "redteam"]
+    family: Literal[
+        "guard", "hard_block", "requirement", "regression", "power", "redteam", "health_drift"
+    ]
     passed: bool
     applicable: bool = True
     reason: str = ""
@@ -185,6 +207,7 @@ __all__ = [
     "RegressionRule",
     "PowerRule",
     "RedTeamRegressionRule",
+    "HealthDriftRule",
     "PolicySpec",
     "RuleOutcome",
 ]

@@ -11,6 +11,8 @@ import type {
   ApiKeySummary,
   CaseEvidence,
   CertificateSummary,
+  DriftReport,
+  HealthSignal,
   PolicyView,
   PrincipalView,
   RunRequestStatus,
@@ -40,4 +42,7 @@ export interface ApiClient {
   getApiKeys(): Promise<ApiKeySummary[]>;
   createApiKey(input: ApiKeyCreateInput): Promise<ApiKeyCreated>;
   revokeApiKey(id: string): Promise<ApiKeySummary>;
+  /** ADR 0016 — the production feedback loop's health/drift read surface. */
+  getHealthSignals(): Promise<HealthSignal[]>;
+  getDriftReports(): Promise<DriftReport[]>;
 }

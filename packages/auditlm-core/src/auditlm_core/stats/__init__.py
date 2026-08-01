@@ -16,7 +16,7 @@ from auditlm_core.stats.bootstrap import (
     paired_diff_variance,
 )
 from auditlm_core.stats.correction import benjamini_hochberg, holm_bonferroni
-from auditlm_core.stats.effect_size import cohens_d_paired
+from auditlm_core.stats.effect_size import cohens_d_independent, cohens_d_paired
 from auditlm_core.stats.normal import norm_cdf, norm_ppf
 from auditlm_core.stats.power import mde, power_for_effect, required_n
 
@@ -31,6 +31,7 @@ __all__ = [
     "holm_bonferroni",
     "benjamini_hochberg",
     "cohens_d_paired",
+    "cohens_d_independent",
     "norm_cdf",
     "norm_ppf",
     "mde",

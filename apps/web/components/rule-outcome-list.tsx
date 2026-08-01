@@ -3,12 +3,18 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { RuleOutcome } from "@/lib/types";
 
-const FAMILY_LABEL: Record<RuleOutcome["family"], string> = {
+// A plain Record keyed by the generated `Family` union would silently omit any family value the
+// backend has added since the frontend types were last regenerated (true today for Phase 7's
+// "redteam" and Phase 8's "health_drift" — see PROJECT_STATE.md) — read as a general lookup with a
+// readable fallback instead, so a new family renders its own name rather than going blank.
+const FAMILY_LABEL: Partial<Record<string, string>> = {
   guard: "guard",
   hard_block: "hard block",
   requirement: "requirement",
   regression: "regression",
   power: "power",
+  redteam: "red team",
+  health_drift: "health/drift",
 };
 
 function RuleRow({ outcome }: { outcome: RuleOutcome }) {
@@ -27,7 +33,7 @@ function RuleRow({ outcome }: { outcome: RuleOutcome }) {
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-data text-sm text-foreground">{outcome.rule}</span>
-          <Badge variant="neutral">{FAMILY_LABEL[outcome.family]}</Badge>
+          <Badge variant="neutral">{FAMILY_LABEL[outcome.family] ?? outcome.family}</Badge>
           {!applicable ? <Badge variant="neutral">n/a</Badge> : null}
         </div>
         {outcome.reason ? (

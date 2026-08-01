@@ -6,6 +6,7 @@ import type {
   PolicySpec,
   ReportDocument,
   RiskLevel,
+  RuleOutcome,
   RunStatus,
 } from "@/lib/types";
 
@@ -152,6 +153,59 @@ export interface ApiKeyCreateInput {
 /** `POST /admin/keys` response — the only time the raw key is ever returned. */
 export interface ApiKeyCreated extends ApiKeySummary {
   apiKey: string;
+}
+
+/**
+ * Phase 8 (ADR 0016) — mirrors `auditlm_core.schemas.monitoring.DriftMetric`/`DriftReport`
+ * verbatim (snake_case; the service returns these Pydantic models as-is, the same "pass through a
+ * reused schema" pattern `ReportDocument`/`ComparisonResult`/`HumanAnnotation` already use, not
+ * hand-mapped to camelCase like `RunSummary`).
+ */
+export interface DriftMetric {
+  metric: string;
+  baseline_n: number;
+  current_n: number;
+  baseline_mean: number;
+  current_mean: number;
+  psi: number;
+  ks_statistic: number;
+  ks_p_value: number;
+  effect_size: number;
+  drifted: boolean;
+}
+
+export interface DriftReport {
+  id: string;
+  project_id: string;
+  baseline_window_start: string;
+  baseline_window_end: string;
+  current_window_start: string;
+  current_window_end: string;
+  metrics: DriftMetric[];
+  baseline_failure_rate: number;
+  current_failure_rate: number;
+  failure_rate_delta: number;
+  baseline_injection_rate: number;
+  current_injection_rate: number;
+  injection_rate_delta: number;
+  generated_at: string;
+}
+
+export type HealthStatus = "healthy" | "degrading" | "rollback_recommended";
+
+/** A continuous health/promotion-rollback **signal** (§5f) — never an instruction; nothing in
+ * this app (or the service) ever executes a rollback from it. */
+export interface HealthSignal {
+  id: string;
+  project_id: string;
+  window_start: string;
+  window_end: string;
+  status: HealthStatus;
+  reasons: string[];
+  rule_outcomes: RuleOutcome[];
+  drift_report_id: string | null;
+  gate_decision_id: string | null;
+  evaluated_at: string;
 }
 
 export function summarizeRun(document: ReportDocument, id: string): RunSummary {

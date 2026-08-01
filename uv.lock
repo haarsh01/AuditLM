@@ -13,6 +13,8 @@ members = [
     "auditlm-cli",
     "auditlm-core",
     "auditlm-evaluators",
+    "auditlm-monitor",
+    "auditlm-otel",
     "auditlm-provider-anthropic",
     "auditlm-provider-openai-compatible",
     "auditlm-redteam",
@@ -145,6 +147,8 @@ dependencies = [
     { name = "auditlm-cli", extra = ["service"] },
     { name = "auditlm-core" },
     { name = "auditlm-evaluators" },
+    { name = "auditlm-monitor" },
+    { name = "auditlm-otel" },
     { name = "auditlm-provider-anthropic" },
     { name = "auditlm-provider-openai-compatible" },
     { name = "auditlm-redteam" },
@@ -169,6 +173,8 @@ requires-dist = [
     { name = "auditlm-cli", extras = ["service"], editable = "packages/auditlm-cli" },
     { name = "auditlm-core", editable = "packages/auditlm-core" },
     { name = "auditlm-evaluators", editable = "packages/auditlm-evaluators" },
+    { name = "auditlm-monitor", editable = "packages/auditlm-monitor" },
+    { name = "auditlm-otel", editable = "integrations/otel" },
     { name = "auditlm-provider-anthropic", editable = "packages/auditlm-provider-anthropic" },
     { name = "auditlm-provider-openai-compatible", editable = "packages/auditlm-provider-openai-compatible" },
     { name = "auditlm-redteam", editable = "packages/auditlm-redteam" },
@@ -195,6 +201,8 @@ dependencies = [
     { name = "alembic" },
     { name = "auditlm-core" },
     { name = "auditlm-evaluators" },
+    { name = "auditlm-monitor" },
+    { name = "auditlm-otel" },
     { name = "auditlm-redteam" },
     { name = "auditlm-reporting" },
     { name = "boto3" },
@@ -211,6 +219,8 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.13" },
     { name = "auditlm-core", editable = "packages/auditlm-core" },
     { name = "auditlm-evaluators", editable = "packages/auditlm-evaluators" },
+    { name = "auditlm-monitor", editable = "packages/auditlm-monitor" },
+    { name = "auditlm-otel", editable = "integrations/otel" },
     { name = "auditlm-redteam", editable = "packages/auditlm-redteam" },
     { name = "auditlm-reporting", editable = "packages/auditlm-reporting" },
     { name = "boto3", specifier = ">=1.35" },
@@ -229,6 +239,8 @@ source = { editable = "packages/auditlm-cli" }
 dependencies = [
     { name = "auditlm-core" },
     { name = "auditlm-evaluators" },
+    { name = "auditlm-monitor" },
+    { name = "auditlm-otel" },
     { name = "auditlm-redteam" },
     { name = "auditlm-reporting" },
     { name = "typer" },
@@ -244,6 +256,8 @@ requires-dist = [
     { name = "auditlm-api", marker = "extra == 'service'", editable = "apps/api" },
     { name = "auditlm-core", editable = "packages/auditlm-core" },
     { name = "auditlm-evaluators", editable = "packages/auditlm-evaluators" },
+    { name = "auditlm-monitor", editable = "packages/auditlm-monitor" },
+    { name = "auditlm-otel", editable = "integrations/otel" },
     { name = "auditlm-redteam", editable = "packages/auditlm-redteam" },
     { name = "auditlm-reporting", editable = "packages/auditlm-reporting" },
     { name = "typer", specifier = ">=0.12" },
@@ -271,6 +285,32 @@ requires-dist = [
 name = "auditlm-evaluators"
 version = "0.1.0"
 source = { editable = "packages/auditlm-evaluators" }
+dependencies = [
+    { name = "auditlm-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "auditlm-core", editable = "packages/auditlm-core" }]
+
+[[package]]
+name = "auditlm-monitor"
+version = "0.1.0"
+source = { editable = "packages/auditlm-monitor" }
+dependencies = [
+    { name = "auditlm-core" },
+    { name = "auditlm-evaluators" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "auditlm-core", editable = "packages/auditlm-core" },
+    { name = "auditlm-evaluators", editable = "packages/auditlm-evaluators" },
+]
+
+[[package]]
+name = "auditlm-otel"
+version = "0.1.0"
+source = { editable = "integrations/otel" }
 dependencies = [
     { name = "auditlm-core" },
 ]

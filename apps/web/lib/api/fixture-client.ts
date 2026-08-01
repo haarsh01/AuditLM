@@ -10,6 +10,8 @@ import {
   CASE_EVIDENCE_BY_RUN,
   CERTIFICATE_FIXTURES,
   COMPARISON_FIXTURES,
+  DRIFT_REPORT_FIXTURES,
+  HEALTH_SIGNAL_FIXTURES,
   POLICY_FIXTURES,
   REVIEW_QUEUE_FIXTURE,
   RUN_DOCUMENTS,
@@ -330,5 +332,17 @@ export const fixtureApi: ApiClient = {
     if (!found.revokedAt) found.revokedAt = new Date().toISOString();
     apiKeysStore = apiKeysStore.map((k) => (k.id === id ? found : k));
     return withLatency(toSummary(found));
+  },
+
+  async getHealthSignals() {
+    return withLatency(
+      [...HEALTH_SIGNAL_FIXTURES].sort((a, b) => (a.evaluated_at < b.evaluated_at ? 1 : -1))
+    );
+  },
+
+  async getDriftReports() {
+    return withLatency(
+      [...DRIFT_REPORT_FIXTURES].sort((a, b) => (a.generated_at < b.generated_at ? 1 : -1))
+    );
   },
 };

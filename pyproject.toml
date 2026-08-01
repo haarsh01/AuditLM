@@ -13,6 +13,8 @@ dependencies = [
     "auditlm-provider-anthropic",
     "auditlm-provider-openai-compatible",
     "auditlm-redteam",
+    "auditlm-otel",
+    "auditlm-monitor",
     "auditlm-api",
 ]
 
@@ -27,6 +29,8 @@ auditlm-reporting = { workspace = true }
 auditlm-provider-anthropic = { workspace = true }
 auditlm-provider-openai-compatible = { workspace = true }
 auditlm-redteam = { workspace = true }
+auditlm-otel = { workspace = true }
+auditlm-monitor = { workspace = true }
 auditlm-api = { workspace = true }
 
 [tool.uv.workspace]
@@ -38,6 +42,8 @@ members = [
     "packages/auditlm-provider-anthropic",
     "packages/auditlm-provider-openai-compatible",
     "packages/auditlm-redteam",
+    "packages/auditlm-monitor",
+    "integrations/otel",
     "apps/api",
 ]
 
@@ -67,6 +73,8 @@ src = [
     "packages/auditlm-provider-anthropic/src",
     "packages/auditlm-provider-openai-compatible/src",
     "packages/auditlm-redteam/src",
+    "packages/auditlm-monitor/src",
+    "integrations/otel/src",
     "apps/api/src",
     "tests",
     "examples",
@@ -86,6 +94,8 @@ known-first-party = [
     "auditlm_provider_anthropic",
     "auditlm_provider_openai_compatible",
     "auditlm_redteam",
+    "auditlm_monitor",
+    "auditlm_otel",
     "auditlm_api",
 ]
 
@@ -94,7 +104,7 @@ quote-style = "double"
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src:packages/auditlm-provider-anthropic/src:packages/auditlm-provider-openai-compatible/src:packages/auditlm-redteam/src:apps/api/src"
+mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src:packages/auditlm-provider-anthropic/src:packages/auditlm-provider-openai-compatible/src:packages/auditlm-redteam/src:packages/auditlm-monitor/src:integrations/otel/src:apps/api/src"
 files = [
     "packages/auditlm-core/src",
     "packages/auditlm-cli/src",
@@ -103,6 +113,8 @@ files = [
     "packages/auditlm-provider-anthropic/src",
     "packages/auditlm-provider-openai-compatible/src",
     "packages/auditlm-redteam/src",
+    "packages/auditlm-monitor/src",
+    "integrations/otel/src",
     "apps/api/src",
     "tests",
     "examples",

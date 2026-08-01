@@ -10,6 +10,8 @@ dependencies = [
     "auditlm-evaluators",
     "auditlm-reporting",
     "auditlm-redteam",
+    "auditlm-otel",
+    "auditlm-monitor",
     "typer>=0.12",
 ]
 
@@ -34,4 +36,6 @@ auditlm-core = { workspace = true }
 auditlm-evaluators = { workspace = true }
 auditlm-reporting = { workspace = true }
 auditlm-redteam = { workspace = true }
+auditlm-otel = { workspace = true }
+auditlm-monitor = { workspace = true }
 auditlm-api = { workspace = true }
