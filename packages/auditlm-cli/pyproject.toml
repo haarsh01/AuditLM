@@ -9,9 +9,15 @@ dependencies = [
     "auditlm-core",
     "auditlm-evaluators",
     "auditlm-reporting",
-    "auditlm-api",
+    "auditlm-redteam",
     "typer>=0.12",
 ]
+
+[project.optional-dependencies]
+# `auditlm ingest` reuses apps/api's persistence layer directly (ADR 0012) — but ADR 0002 requires
+# the base CLI to stay installable with no service-mode/infrastructure dependency. Install with
+# `auditlm-cli[service]` (the root workspace project does) to enable `auditlm ingest`.
+service = ["auditlm-api"]
 
 [project.scripts]
 auditlm = "auditlm_cli.main:app"
@@ -27,4 +33,5 @@ packages = ["src/auditlm_cli"]
 auditlm-core = { workspace = true }
 auditlm-evaluators = { workspace = true }
 auditlm-reporting = { workspace = true }
+auditlm-redteam = { workspace = true }
 auditlm-api = { workspace = true }

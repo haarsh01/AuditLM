@@ -42,6 +42,17 @@ export type Rationale = string | null;
 export type EvidenceRefs = string[];
 export type FailureCodes = string[];
 export type Results = EvaluationResult[];
+export type ArtifactRefs = {
+  [k: string]: ArtifactRef;
+} | null;
+export type Uri = string;
+export type ContentType = string;
+export type Sha256 = string;
+export type Size = number;
+export type Encrypted = boolean;
+export type Redacted = boolean;
+export type RetentionClass = string;
+export type AccessClassification = string;
 export type Cases = ReportCase[];
 export type Id1 = string;
 export type RunId = string;
@@ -143,7 +154,8 @@ export interface ReportManifest {
 }
 /**
  * One entry of the report's ``cases`` array — matches the dict built in
- * ``auditlm_core.runner.local.run_suite`` field-for-field.
+ * ``auditlm_core.runner.local.run_suite`` field-for-field, plus the Phase 6C additive
+ * ``artifact_refs`` key (report_schema_version 1.3.0).
  */
 export interface ReportCase {
   case_id: CaseId;
@@ -152,6 +164,7 @@ export interface ReportCase {
   target_status: EvaluationStatus;
   target_error?: TargetError;
   results?: Results;
+  artifact_refs?: ArtifactRefs;
 }
 export interface EvaluationResult {
   evaluator_id: EvaluatorId;
@@ -169,6 +182,16 @@ export interface EvaluationResult {
 }
 export interface Metadata {
   [k: string]: unknown;
+}
+export interface ArtifactRef {
+  uri: Uri;
+  content_type: ContentType;
+  sha256: Sha256;
+  size: Size;
+  encrypted: Encrypted;
+  redacted: Redacted;
+  retention_class: RetentionClass;
+  access_classification: AccessClassification;
 }
 /**
  * An actionable failure or vulnerability surfaced during evaluation.

@@ -3,20 +3,24 @@ resolved straight from what ingestion already stored; no evaluation, no reshapin
 
 from __future__ import annotations
 
-from typing import Annotated
+import json
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from auditlm_api.auth import require_token_for_reads
+from auditlm_api.auth import Permission, require_permission
 from auditlm_api.db import get_db
 from auditlm_api.models import ComparisonRow, RunRow
 from auditlm_api.schemas import CaseEvidence, PaginatedRuns, RunSummary
+from auditlm_api.settings import get_settings
+from auditlm_api.storage import get_artifact_store
+from auditlm_core.schemas.artifact import ArtifactRef
 from auditlm_core.schemas.comparison import ComparisonResult
 from auditlm_reporting.schema import ReportDocument
 
-router = APIRouter(tags=["runs"], dependencies=[Depends(require_token_for_reads)])
+router = APIRouter(tags=["runs"], dependencies=[Depends(require_permission(Permission.READ))])
 
 
 def _to_summary(row: RunRow) -> RunSummary:
@@ -91,6 +95,24 @@ def get_run(run_id: str, db: Annotated[Session, Depends(get_db)]) -> ReportDocum
     return ReportDocument.model_validate(document)
 
 
+def _resolve_captured_output(case: dict[str, Any]) -> dict[str, Any] | None:
+    """Resolve ``case["artifact_refs"]["output"]`` via the configured ``ArtifactStore`` — only
+    when content capture is explicitly enabled (ADR 0006 default-off, ADR 0013 §4b). Today nothing
+    in this repo actually populates ``artifact_refs`` (``run_suite``/the CLI never capture raw
+    content, and the Phase 6C worker reuses `run_suite` unchanged) — this exists so a future
+    capture-opting producer has somewhere real to resolve against, verified by a test that ingests
+    a report with `artifact_refs` set directly."""
+    if not get_settings().content_capture_enabled:
+        return None
+    refs = case.get("artifact_refs")
+    if not refs or "output" not in refs:
+        return None
+    ref = ArtifactRef.model_validate(refs["output"])
+    content = get_artifact_store().get(ref)
+    result: dict[str, Any] = json.loads(content)
+    return result
+
+
 @router.get("/runs/{run_id}/cases/{case_id}", response_model=CaseEvidence)
 def get_case_evidence(
     run_id: str, case_id: str, db: Annotated[Session, Depends(get_db)]
@@ -114,7 +136,7 @@ def get_case_evidence(
         case_id=case_id,
         run_id=run_id,
         test_case=None,
-        target_output=None,
+        target_output=_resolve_captured_output(case),
         trace=None,
         results=case.get("results") or [],
         findings=findings,

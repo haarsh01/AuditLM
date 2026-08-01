@@ -1,24 +1,23 @@
 [project]
 name = "auditlm-api"
 version = "0.1.0"
-description = "AuditLM service backend (Phase 6B): FastAPI + PostgreSQL persistence and ingestion for the frozen apps/web contract (ADR 0011/0012)."
+description = "AuditLM service backend (Phase 6B/6C): FastAPI + PostgreSQL persistence/ingestion, async worker, and object storage behind the frozen apps/web contract (ADR 0011/0012/0013)."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
 dependencies = [
     "auditlm-core",
+    "auditlm-evaluators",
     "auditlm-reporting",
+    "auditlm-redteam",
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.5",
-]
-
-[dependency-groups]
-dev = [
-    "httpx>=0.27",
+    "celery[redis]>=5.4",
+    "boto3>=1.35",
 ]
 
 [build-system]
@@ -30,4 +29,6 @@ packages = ["src/auditlm_api"]
 
 [tool.uv.sources]
 auditlm-core = { workspace = true }
+auditlm-evaluators = { workspace = true }
 auditlm-reporting = { workspace = true }
+auditlm-redteam = { workspace = true }

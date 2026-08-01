@@ -11,6 +11,8 @@ FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # NEXT_PUBLIC_* vars are baked in at build time — the compose file passes the in-cluster API URL.
+# No API key is baked in (ADR 0014): each operator signs in with their own per-principal key via
+# the dashboard, stored client-side in localStorage, never in the build.
 ARG NEXT_PUBLIC_API_BASE_URL
 ENV NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}
 RUN pnpm build

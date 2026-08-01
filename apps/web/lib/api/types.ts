@@ -97,6 +97,63 @@ export function caseVerdict(results: EvaluationResult[]): CaseVerdict {
   return "pass";
 }
 
+/**
+ * `POST /runs` / `GET /run-requests` (ADR 0013). Hand-authored to mirror
+ * `auditlm_api.schemas.RunRequestStatus`, the same non-generated-type pattern `RunSummary` above
+ * already uses — this shape is service-layer (the trigger/status lifecycle), not part of the core
+ * engine's JSON-Schema-generated contract.
+ */
+export interface RunRequestStatus {
+  requestId: string;
+  status: RunStatus;
+  suiteKey: string;
+  runId: string | null;
+  error: string | null;
+  requestedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TriggerRunInput {
+  suiteKey: string;
+  targetUrl: string;
+  requestedBy?: string;
+  clientRequestId?: string;
+}
+
+/**
+ * Phase 6D (ADR 0014) — per-principal API-key RBAC. Fixed 3-role model; each role is a strict
+ * superset of the one before it (viewer < operator < admin).
+ */
+export type Role = "viewer" | "operator" | "admin";
+
+/** `GET /me` — the authenticated caller's own identity/role. */
+export interface PrincipalView {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+/** An API key row, minus every secret — the raw key/hash never leave the service after issue. */
+export interface ApiKeySummary {
+  id: string;
+  name: string;
+  role: Role;
+  keyPrefix: string;
+  createdAt: string;
+  revokedAt: string | null;
+}
+
+export interface ApiKeyCreateInput {
+  name: string;
+  role: Role;
+}
+
+/** `POST /admin/keys` response — the only time the raw key is ever returned. */
+export interface ApiKeyCreated extends ApiKeySummary {
+  apiKey: string;
+}
+
 export function summarizeRun(document: ReportDocument, id: string): RunSummary {
   const cases = document.cases ?? [];
   const verdicts = cases.map((c) => caseVerdict(c.results ?? []));

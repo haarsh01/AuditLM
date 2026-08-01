@@ -8,15 +8,22 @@
  * (`ReportDocument`, `ComparisonResult`, `HumanAnnotation`, the certificate wrapper), the response
  * is returned as-is.
  *
- * `NEXT_PUBLIC_API_TOKEN`, when set, is sent as the bearer token on the one write endpoint
- * (`submitAnnotation`). Baked into the client bundle like any `NEXT_PUBLIC_*` var — fine for the
- * single-organization/local/demo posture ADR 0012 documents, not a substitute for real browser
- * auth in a multi-tenant deployment.
+ * Phase 6D (ADR 0014): every request — reads included, not just writes — now carries the caller's
+ * own API key (`key-store.ts`, entered once via `KeyEntry` and kept in `localStorage`) as the
+ * bearer token; the old build-time `NEXT_PUBLIC_API_TOKEN` shared secret is gone.
  */
 import type { ApiClient } from "@/lib/api/contract";
-import { ApiNotFoundError } from "@/lib/api/errors";
+import { ApiAuthError, ApiNotFoundError } from "@/lib/api/errors";
+import { getStoredApiKey } from "@/lib/api/key-store";
 import type { CaseEvidence } from "@/lib/api/types";
-import type { PolicyView, RunSummary } from "@/lib/api/types";
+import type {
+  ApiKeySummary,
+  PolicyView,
+  PrincipalView,
+  RunRequestStatus,
+  RunSummary,
+  TriggerRunInput,
+} from "@/lib/api/types";
 import type { ComparisonResult, HumanAnnotation, ReportDocument } from "@/lib/types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
@@ -68,11 +75,49 @@ interface RawPolicy {
   spec: PolicyView["spec"];
 }
 
+interface RawRunRequestStatus {
+  request_id: string;
+  status: RunRequestStatus["status"];
+  suite_key: string;
+  run_id: string | null;
+  error: string | null;
+  requested_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RawPrincipal {
+  id: string;
+  name: string;
+  role: PrincipalView["role"];
+}
+
+interface RawApiKeySummary {
+  id: string;
+  name: string;
+  role: ApiKeySummary["role"];
+  key_prefix: string;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+interface RawApiKeyCreated extends RawApiKeySummary {
+  api_key: string;
+}
+
+function authHeaders(): Record<string, string> {
+  const key = getStoredApiKey();
+  return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    headers: { "Content-Type": "application/json", ...authHeaders(), ...(init?.headers ?? {}) },
   });
+  if (response.status === 401 || response.status === 403) {
+    throw new ApiAuthError();
+  }
   if (response.status === 404) {
     throw new ApiNotFoundError(path);
   }
@@ -124,9 +169,32 @@ function toPolicyView(raw: RawPolicy): PolicyView {
   return { id: raw.id, projectId: raw.project_id, name: raw.name, version: raw.version, spec: raw.spec };
 }
 
-function authHeaders(): Record<string, string> {
-  const token = process.env.NEXT_PUBLIC_API_TOKEN;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+function toRunRequestStatus(raw: RawRunRequestStatus): RunRequestStatus {
+  return {
+    requestId: raw.request_id,
+    status: raw.status,
+    suiteKey: raw.suite_key,
+    runId: raw.run_id,
+    error: raw.error,
+    requestedBy: raw.requested_by,
+    createdAt: raw.created_at,
+    updatedAt: raw.updated_at,
+  };
+}
+
+function toPrincipalView(raw: RawPrincipal): PrincipalView {
+  return { id: raw.id, name: raw.name, role: raw.role };
+}
+
+function toApiKeySummary(raw: RawApiKeySummary): ApiKeySummary {
+  return {
+    id: raw.id,
+    name: raw.name,
+    role: raw.role,
+    keyPrefix: raw.key_prefix,
+    createdAt: raw.created_at,
+    revokedAt: raw.revoked_at,
+  };
 }
 
 export const httpApi: ApiClient = {
@@ -167,7 +235,6 @@ export const httpApi: ApiClient = {
   async submitAnnotation(caseId, input) {
     return request<HumanAnnotation>(`/review-queue/${encodeURIComponent(caseId)}`, {
       method: "POST",
-      headers: authHeaders(),
       body: JSON.stringify(input),
     });
   },
@@ -180,5 +247,48 @@ export const httpApi: ApiClient = {
   async getPolicy(id) {
     const raw = await request<RawPolicy>(`/policies/${encodeURIComponent(id)}`);
     return toPolicyView(raw);
+  },
+
+  async triggerRun(input: TriggerRunInput) {
+    const raw = await request<RawRunRequestStatus>("/runs", {
+      method: "POST",
+      body: JSON.stringify({
+        suite_key: input.suiteKey,
+        target_url: input.targetUrl,
+        requested_by: input.requestedBy,
+        client_request_id: input.clientRequestId,
+      }),
+    });
+    return toRunRequestStatus(raw);
+  },
+
+  async getRunRequests() {
+    const raw = await request<RawRunRequestStatus[]>("/run-requests");
+    return raw.map(toRunRequestStatus);
+  },
+
+  async getMe() {
+    const raw = await request<RawPrincipal>("/me");
+    return toPrincipalView(raw);
+  },
+
+  async getApiKeys() {
+    const raw = await request<RawApiKeySummary[]>("/admin/keys");
+    return raw.map(toApiKeySummary);
+  },
+
+  async createApiKey(input) {
+    const raw = await request<RawApiKeyCreated>("/admin/keys", {
+      method: "POST",
+      body: JSON.stringify({ name: input.name, role: input.role }),
+    });
+    return { ...toApiKeySummary(raw), apiKey: raw.api_key };
+  },
+
+  async revokeApiKey(id) {
+    const raw = await request<RawApiKeySummary>(`/admin/keys/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    return toApiKeySummary(raw);
   },
 };

@@ -31,6 +31,7 @@ from uuid import uuid4
 from auditlm_core.policy.dsl import (
     evaluate_hard_blocks,
     evaluate_power_requirements,
+    evaluate_redteam_regressions,
     evaluate_regressions,
     evaluate_requirements,
     parse_policy_spec,
@@ -254,6 +255,33 @@ def evaluate_gate(
                 reasons = [warn_reason]
             else:
                 reasons.append(warn_reason)
+
+    redteam_outcomes = evaluate_redteam_regressions(comparison, policy_spec.redteam_regressions)
+    dsl_outcomes.extend(redteam_outcomes)
+    redteam_regressed = [o for o in redteam_outcomes if not o.passed and o.applicable]
+    if redteam_regressed:
+        block_redteam = [o for o in redteam_regressed if o.metadata.get("severity") == "block"]
+        warn_redteam = [o for o in redteam_regressed if o.metadata.get("severity") != "block"]
+        if block_redteam:
+            redteam_reason = (
+                f"{len(block_redteam)} red-team rule(s) show a new/increased confirmed exploit: "
+                f"{', '.join(o.rule for o in block_redteam)}"
+            )
+            if decision == Decision.BLOCK:
+                reasons.append(redteam_reason)
+            else:
+                decision = Decision.BLOCK
+                reasons = [redteam_reason]
+        if warn_redteam:
+            redteam_warn_reason = (
+                f"{len(warn_redteam)} red-team rule(s) flagged an ASR increase: "
+                f"{', '.join(o.rule for o in warn_redteam)}"
+            )
+            if decision == Decision.PASS_:
+                decision = Decision.WARN
+                reasons = [redteam_warn_reason]
+            else:
+                reasons.append(redteam_warn_reason)
 
     power_outcomes = evaluate_power_requirements(comparison, policy_spec.power_requirements)
     dsl_outcomes.extend(power_outcomes)

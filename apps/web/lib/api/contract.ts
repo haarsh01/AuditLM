@@ -5,7 +5,18 @@
  * change based on which implementation is active.
  */
 import type { ComparisonResult, HumanAnnotation, ReportDocument } from "@/lib/types";
-import type { CaseEvidence, CertificateSummary, PolicyView, RunSummary } from "@/lib/api/types";
+import type {
+  ApiKeyCreateInput,
+  ApiKeyCreated,
+  ApiKeySummary,
+  CaseEvidence,
+  CertificateSummary,
+  PolicyView,
+  PrincipalView,
+  RunRequestStatus,
+  RunSummary,
+  TriggerRunInput,
+} from "@/lib/api/types";
 
 export interface ApiClient {
   getRuns(): Promise<RunSummary[]>;
@@ -21,4 +32,12 @@ export interface ApiClient {
   ): Promise<HumanAnnotation>;
   getPolicies(): Promise<PolicyView[]>;
   getPolicy(id: string): Promise<PolicyView>;
+  /** ADR 0013 — trigger a server-side run against a pre-registered suite. */
+  triggerRun(input: TriggerRunInput): Promise<RunRequestStatus>;
+  getRunRequests(): Promise<RunRequestStatus[]>;
+  /** ADR 0014 — RBAC: the caller's own identity, and admin-only key management. */
+  getMe(): Promise<PrincipalView>;
+  getApiKeys(): Promise<ApiKeySummary[]>;
+  createApiKey(input: ApiKeyCreateInput): Promise<ApiKeyCreated>;
+  revokeApiKey(id: string): Promise<ApiKeySummary>;
 }

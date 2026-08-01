@@ -1,5 +1,54 @@
 {
   "$defs": {
+    "ArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        },
+        "content_type": {
+          "title": "Content Type",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "encrypted": {
+          "title": "Encrypted",
+          "type": "boolean"
+        },
+        "redacted": {
+          "title": "Redacted",
+          "type": "boolean"
+        },
+        "retention_class": {
+          "title": "Retention Class",
+          "type": "string"
+        },
+        "access_classification": {
+          "title": "Access Classification",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "content_type",
+        "sha256",
+        "size",
+        "encrypted",
+        "redacted",
+        "retention_class",
+        "access_classification"
+      ],
+      "title": "ArtifactRef",
+      "type": "object"
+    },
     "ComparisonResult": {
       "additionalProperties": false,
       "description": "A full baseline-vs-candidate comparison: overall metrics plus per-slice breakdowns.",
@@ -398,7 +447,7 @@
     },
     "ReportCase": {
       "additionalProperties": false,
-      "description": "One entry of the report's ``cases`` array \u2014 matches the dict built in\n``auditlm_core.runner.local.run_suite`` field-for-field.",
+      "description": "One entry of the report's ``cases`` array \u2014 matches the dict built in\n``auditlm_core.runner.local.run_suite`` field-for-field, plus the Phase 6C additive\n``artifact_refs`` key (report_schema_version 1.3.0).",
       "properties": {
         "case_id": {
           "title": "Case Id",
@@ -435,6 +484,21 @@
           },
           "title": "Results",
           "type": "array"
+        },
+        "artifact_refs": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/ArtifactRef"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Artifact Refs"
         }
       },
       "required": [

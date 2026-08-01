@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { DataTable } from "@/components/data-table";
 import { LoadingSkeleton, ErrorState } from "@/components/states";
+import { StatusBadge } from "@/components/status-badge";
+import { TriggerRunForm } from "@/components/trigger-run-form";
 import {
   Select,
   SelectContent,
@@ -15,8 +17,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { MonoId } from "@/components/mono-id";
-import { useRuns } from "@/lib/api/hooks";
+import { useRunRequests, useRuns } from "@/lib/api/hooks";
 import type { RunSummary } from "@/lib/api/types";
+import { useAuth } from "@/lib/auth-context";
 import { formatDateTime } from "@/lib/format";
 import type { Decision } from "@/lib/types";
 
@@ -75,9 +78,15 @@ const columns: ColumnDef<RunSummary, unknown>[] = [
 
 export default function RunsPage() {
   const { data, isLoading, isError, refetch } = useRuns();
+  const { data: runRequests } = useRunRequests();
   const [search, setSearch] = useState("");
   const [verdictFilter, setVerdictFilter] = useState<(typeof VERDICT_FILTERS)[number]>("all");
   const router = useRouter();
+  const { hasRole } = useAuth();
+
+  // Succeeded requests already appear as full rows in the table below via their runId — this
+  // strip is for everything that doesn't have one yet, including a failed trigger's error.
+  const inProgress = (runRequests ?? []).filter((r) => r.status !== "succeeded");
 
   const filtered = useMemo(() => {
     if (!data) return [];
@@ -93,9 +102,24 @@ export default function RunsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-lg font-medium text-foreground">Runs</h1>
+        {hasRole("operator") ? <TriggerRunForm /> : null}
       </div>
+
+      {inProgress.length > 0 ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-raised p-3">
+          <span className="text-xs font-medium text-foreground-muted">Triggered runs</span>
+          {inProgress.map((r) => (
+            <div key={r.requestId} className="flex flex-wrap items-center gap-3 text-sm">
+              <StatusBadge status={r.status} />
+              <span className="font-data text-xs text-foreground-muted">{r.suiteKey}</span>
+              <span className="font-data text-xs text-foreground-subtle">{r.requestId}</span>
+              {r.error ? <span className="text-xs text-block">{r.error}</span> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
         <Input

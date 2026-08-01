@@ -29,6 +29,7 @@ from auditlm_core.schemas.policy_spec import (
     HardBlockRule,
     PolicySpec,
     PowerRule,
+    RedTeamRegressionRule,
     RegressionRule,
     RequirementRule,
     RuleOutcome,
@@ -233,6 +234,62 @@ def evaluate_regressions(
     return outcomes
 
 
+def evaluate_redteam_regressions(
+    comparison: ComparisonResult | None, rules: list[RedTeamRegressionRule]
+) -> list[RuleOutcome]:
+    """Phase 7 (ADR 0015): unlike ``evaluate_regressions``, deliberately ignores
+    ``statistically_significant`` — a confirmed-exploit rate rising is not something a p-value
+    should be allowed to wave off. ``candidate_mean``/``baseline_mean`` are already each run's ASR
+    for ``rule.metric`` (a per-case boolean confirmed/not-confirmed value), so this is a direct
+    mean comparison, not a hypothesis test."""
+    outcomes: list[RuleOutcome] = []
+    for rule in rules:
+        rule_name = f"redteam:{rule.id}"
+        scope = f"{rule.metric} (slice {rule.slice!r})" if rule.slice else rule.metric
+        if comparison is None:
+            outcomes.append(
+                RuleOutcome(
+                    rule=rule_name,
+                    family="redteam",
+                    passed=True,
+                    applicable=False,
+                    reason=f"no baseline supplied — red-team rule for {scope} not evaluated",
+                )
+            )
+            continue
+        metric = _find_metric(comparison, rule.metric, rule.slice)
+        if metric is None:
+            outcomes.append(
+                RuleOutcome(
+                    rule=rule_name,
+                    family="redteam",
+                    passed=True,
+                    applicable=False,
+                    reason=f"{scope} has no paired comparison data",
+                )
+            )
+            continue
+
+        asr_increase = metric.candidate_mean - metric.baseline_mean
+        is_regression = asr_increase > rule.max_allowed_asr_increase
+        outcomes.append(
+            RuleOutcome(
+                rule=rule_name,
+                family="redteam",
+                passed=not is_regression,
+                reason=(
+                    f"{scope}: ASR baseline={metric.baseline_mean:.4f} "
+                    f"candidate={metric.candidate_mean:.4f} (+{asr_increase:.4f}, allowed "
+                    f"+{rule.max_allowed_asr_increase:.4f}) — "
+                    f"{'new/increased confirmed exploit(s)' if is_regression else 'no increase'}"
+                ),
+                evidence_refs=[f"metric:{rule.metric}"] if is_regression else [],
+                metadata={"severity": rule.severity} if is_regression else {},
+            )
+        )
+    return outcomes
+
+
 def evaluate_power_requirements(
     comparison: ComparisonResult | None, rules: list[PowerRule]
 ) -> list[RuleOutcome]:
@@ -295,5 +352,6 @@ __all__ = [
     "evaluate_hard_blocks",
     "evaluate_requirements",
     "evaluate_regressions",
+    "evaluate_redteam_regressions",
     "evaluate_power_requirements",
 ]

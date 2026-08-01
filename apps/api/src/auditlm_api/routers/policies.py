@@ -8,12 +8,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from auditlm_api.auth import require_token_for_reads
+from auditlm_api.auth import Permission, require_permission
 from auditlm_api.db import get_db
 from auditlm_api.models import PolicyRow
 from auditlm_core.schemas.entities import Policy
 
-router = APIRouter(tags=["policies"], dependencies=[Depends(require_token_for_reads)])
+router = APIRouter(tags=["policies"], dependencies=[Depends(require_permission(Permission.READ))])
 
 
 def _to_policy(row: PolicyRow) -> Policy:

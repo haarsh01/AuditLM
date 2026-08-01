@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useSubmitAnnotation } from "@/lib/api/hooks";
+import { useAuth } from "@/lib/auth-context";
 import { formatDateTime } from "@/lib/format";
 import type { HumanAnnotation } from "@/lib/types";
 
@@ -13,6 +14,7 @@ export function ReviewRow({ annotation }: { annotation: HumanAnnotation }) {
   const [reviewer, setReviewer] = useState("");
   const [label, setLabel] = useState<"pass" | "fail">("pass");
   const { mutate, isPending } = useSubmitAnnotation();
+  const { hasRole } = useAuth();
   const resolved = annotation.label !== "pending_review";
 
   const perCriterion = (annotation.metadata as { per_criterion?: Array<{ id: string; score: number }> })
@@ -47,7 +49,7 @@ export function ReviewRow({ annotation }: { annotation: HumanAnnotation }) {
           </div>
         ) : null}
 
-        {!resolved ? (
+        {!resolved && hasRole("operator") ? (
           <form
             className="flex flex-wrap items-center gap-2 border-t border-border pt-3"
             onSubmit={(e) => {

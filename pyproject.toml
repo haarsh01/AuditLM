@@ -7,11 +7,12 @@ requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
 dependencies = [
     "auditlm-core",
-    "auditlm-cli",
+    "auditlm-cli[service]",
     "auditlm-evaluators",
     "auditlm-reporting",
     "auditlm-provider-anthropic",
     "auditlm-provider-openai-compatible",
+    "auditlm-redteam",
     "auditlm-api",
 ]
 
@@ -25,6 +26,7 @@ auditlm-evaluators = { workspace = true }
 auditlm-reporting = { workspace = true }
 auditlm-provider-anthropic = { workspace = true }
 auditlm-provider-openai-compatible = { workspace = true }
+auditlm-redteam = { workspace = true }
 auditlm-api = { workspace = true }
 
 [tool.uv.workspace]
@@ -35,16 +37,23 @@ members = [
     "packages/auditlm-reporting",
     "packages/auditlm-provider-anthropic",
     "packages/auditlm-provider-openai-compatible",
+    "packages/auditlm-redteam",
     "apps/api",
 ]
 
 [dependency-groups]
+# Per-workspace-member [dependency-groups] are not installed by a plain `uv sync` at the root —
+# only this root group is (verified empirically in Phase 6C). Test-only deps for any workspace
+# member belong here, not in that member's own pyproject.toml.
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "hypothesis>=6.112",
     "ruff>=0.7",
     "mypy>=1.12",
+    "httpx>=0.27",
+    "moto[s3]>=5.0",
+    "respx>=0.21",
 ]
 
 [tool.ruff]
@@ -57,6 +66,7 @@ src = [
     "packages/auditlm-reporting/src",
     "packages/auditlm-provider-anthropic/src",
     "packages/auditlm-provider-openai-compatible/src",
+    "packages/auditlm-redteam/src",
     "apps/api/src",
     "tests",
     "examples",
@@ -75,6 +85,7 @@ known-first-party = [
     "auditlm_reporting",
     "auditlm_provider_anthropic",
     "auditlm_provider_openai_compatible",
+    "auditlm_redteam",
     "auditlm_api",
 ]
 
@@ -83,7 +94,7 @@ quote-style = "double"
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src:packages/auditlm-provider-anthropic/src:packages/auditlm-provider-openai-compatible/src:apps/api/src"
+mypy_path = "packages/auditlm-core/src:packages/auditlm-cli/src:packages/auditlm-evaluators/src:packages/auditlm-reporting/src:packages/auditlm-provider-anthropic/src:packages/auditlm-provider-openai-compatible/src:packages/auditlm-redteam/src:apps/api/src"
 files = [
     "packages/auditlm-core/src",
     "packages/auditlm-cli/src",
@@ -91,6 +102,7 @@ files = [
     "packages/auditlm-reporting/src",
     "packages/auditlm-provider-anthropic/src",
     "packages/auditlm-provider-openai-compatible/src",
+    "packages/auditlm-redteam/src",
     "apps/api/src",
     "tests",
     "examples",
@@ -103,6 +115,11 @@ plugins = ["pydantic.mypy"]
 module = "tests.*"
 disallow_untyped_defs = false
 disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+# Neither ships stubs or a py.typed marker (ADR 0013's new worker/storage deps).
+module = ["boto3.*", "botocore.*", "celery.*"]
+ignore_missing_imports = true
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

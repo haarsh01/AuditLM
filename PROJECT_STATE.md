@@ -2,8 +2,8 @@
 
 > Living status tracker. Update this file as part of every task, not after.
 
-**Current phase: Phase 6B — Service mode (FastAPI + PostgreSQL) (complete).**
-**Last updated:** 2026-07-29.
+**Current phase: Phase 7 — Security & red-team expansion (complete).**
+**Last updated:** 2026-07-31.
 
 ---
 
@@ -19,7 +19,9 @@
 | 5 | Comparison & scientific gating (baseline, bootstrap) | No | ☑ Complete — local quality gate green |
 | 6A | Dashboard frontend only (Next.js, contract-first, fixture-backed) | YES | ☑ Complete — local quality gate green |
 | 6B | Service mode (FastAPI + Postgres) behind the same contract | YES | ☑ Complete — local quality gate green |
-| 7 | Security & red-team expansion (OWASP catalog) | No | ☐ |
+| 6C | Async worker (server-side runs) + object storage | YES | ☑ Complete — local quality gate green |
+| 6D | RBAC (per-principal API keys + roles + audit log) | YES | ☑ Complete — local quality gate green |
+| 7 | Security & red-team expansion (OWASP catalog) | No | ☑ Complete — local quality gate green |
 | 8 | Production feedback loop (OTLP, drift, promotion) | No | ☐ |
 
 ---
@@ -630,6 +632,224 @@ already-produced report JSON; runs no evaluation itself. See ADR 0012.
   as an ADR-0003-consistent interim tier, report-JSON-as-source-of-truth idempotent ingestion, the
   two additive response models and why they don't violate "reuse the schemas," the auth model.
 
+## Done in Phase 6C
+
+The service can now execute a run itself (async worker) and offload large/captured content to
+object storage — see ADR 0013. `run_suite`, the policy gate, and the Phase 6B ingest path are
+reused unchanged; nothing here reimplements evaluation, judging, gating, or persistence.
+
+- **Worker, one codebase**: `apps/worker/` is a `Dockerfile` + `README.md` only — the Celery app
+  (`auditlm_api/celery_app.py`), the task (`tasks.py::execute_run_task`), the suite registry
+  (`suites_registry.py`), and the SSRF validator all live in `auditlm_api` alongside the FastAPI
+  app, avoiding a circular workspace dependency between "the API that enqueues" and "the worker
+  that executes" (ADR 0013 explains why a separate `auditlm-worker` package was rejected).
+- **`POST /runs`**: accepts a pre-registered `suite_key` (`SUITE_REGISTRY`, currently one demo
+  suite — `support-bot-http`/`evals/golden/sample_qa.jsonl`/`exact_match`) plus a `target_url` —
+  never a dataset path, evaluator list, or callable reference. Idempotent by `client_request_id`;
+  bounded by `AUDITLM_API_MAX_QUEUED_RUN_REQUESTS`. New `run_requests` table/migration
+  (`9c49ec926587`) tracks `pending`/`running`/`succeeded`/`failed` — reuses `RunStatus` verbatim,
+  no parallel enum — independent of `RunRow` since the real `run_id` doesn't exist until
+  `run_suite` returns one. `GET /run-requests[/:id]` for polling.
+- **SSRF protection** (`ssrf.py`): resolves the target hostname and rejects
+  private/loopback/link-local/multicast/reserved/unspecified addresses (169.254.169.254 and the
+  rest of the metadata-adjacent range, 10/8, 172.16/12, 192.168/16, 127/8, ::1, fc00::/7,
+  fe80::/10), checked at `POST /runs` time and again immediately before the worker issues the
+  request. 20 dedicated tests, all against real IP-literal validation logic (no network needed).
+- **Object storage** (`storage.py`): `ArtifactStore` protocol, `LocalFilesystemStore` (dev/test
+  default) and `S3Store` (real AWS or MinIO) — content-addressed by SHA-256, tamper-detected on
+  read. `ReportCase` gains an additive `artifact_refs` field (report_schema_version → 1.3.0);
+  `GET /runs/:id/cases/:caseId` resolves it through the store only when
+  `AUDITLM_API_CONTENT_CAPTURE_ENABLED=true` (ADR 0006 default-off) — proven by a test that
+  ingests a report with a ref already attached, since nothing in this repo produces one yet
+  (`run_suite`/the CLI/this worker all still never capture raw content, by design).
+- **Frontend, additive-minimal** (`app/runs/page.tsx`, new `components/status-badge.tsx` +
+  `components/trigger-run-form.tsx`, `lib/api/` gains `triggerRun`/`getRunRequests` on the
+  `ApiClient` interface + both implementations + two new hooks): a "New run" form and a
+  "Triggered runs" strip showing `StatusBadge` (queued/running/failed — reuses `VerdictBadge`'s
+  `Badge` tokens, doesn't restyle) for in-flight requests, polling every 2s. No existing screen's
+  data-fetching changed; `RunSummary`/`GET /runs` untouched. Fixture mode simulates the
+  pending→running→succeeded lifecycle on a timer (no real worker in offline mode).
+- **Closed an ADR 0002 gap found while reading it for this phase**: Phase 6B had made
+  `auditlm-cli` depend on `auditlm-api` directly, which — now that `auditlm-api` also pulls in
+  celery/redis/boto3 — meant the *base* CLI silently required the full service-mode dependency
+  closure. Moved to `auditlm-cli[service]` (optional extra) with the `ingest` command's imports
+  deferred to call time; the root workspace (`auditlm-cli[service]`) behaves identically.
+- **Tests**: 44 new (20 SSRF, 8 storage incl. `moto`-mocked S3, 5 worker incl. a full mocked-HTTP
+  success path via `respx` against a real public-IP SSRF check, 8 `POST /runs`/`GET /run-requests`
+  contract, 3 evidence-resolution) — 73 `apps/api` tests total, 600 with the pre-existing 527.
+  2 real concurrency bugs found and fixed by this session's own eager-mode tests (see Known
+  limitations). `ruff`, `ruff format`, `mypy --strict` clean across 152 source files.
+- **Verified beyond eager mode**: this session installed Redis via Homebrew and ran a *real*,
+  separate `uvicorn` process and `celery worker` process against it — `POST /runs` returned
+  `pending` immediately, the worker independently picked the task off Redis, executed `run_suite`
+  against a real external HTTP target (`httpbin.org`), and the completed run appeared via
+  `GET /runs` within ~2 seconds. `docker compose up` itself remains unverified (no Docker in this
+  sandbox) — see `scripts/smoke_service_mode.sh` and Known limitations.
+- **`docker-compose.yml`** gains `redis` and `worker` services (YAML-anchor-shared env with `api`);
+  `apps/web`'s build now also takes `NEXT_PUBLIC_API_TOKEN` as a build arg (Next.js inlines
+  `NEXT_PUBLIC_*` at build time, not runtime — a real bug this session caught by inspection before
+  it shipped).
+- **ADR 0013** (`docs/adr/0013-server-side-execution-and-object-storage.md`).
+
+## Done in Phase 6D
+
+Per-principal API keys + a fixed 3-role permission model replace the Phase 6B/6C shared bearer
+token; an append-only access audit log; a no-default-credential admin bootstrap; a minimal
+role-aware frontend. See ADR 0014. `auth.py` is extended in place (no parallel auth path) — every
+existing router, endpoint shape, and test fixture is reused, not rebuilt.
+
+- **Key + principal model** (`apps/api/src/auditlm_api/auth.py`, new): `Role`
+  (viewer/operator/admin, `StrEnum`) and `Permission` (read/write/admin), a strict rank ordering
+  (viewer < operator < admin) so permission checking is one comparison, not a matrix. `issue_key()`
+  generates `alm_<token_urlsafe(32)>`, a per-key random salt, and `sha256(salt+key)` — only the hash
+  + salt + a 12-char display prefix are ever stored (`ApiKeyRow`, `models.py`); verification is
+  prefix-indexed lookup + `hmac.compare_digest`. Alembic migration `6602cd38af35` (`api_keys` +
+  `audit_log` tables; up/down verified against real Postgres).
+- **One dependency, extended, not duplicated**: `require_permission(Permission.READ|WRITE|ADMIN)`
+  replaces `require_token`/`require_token_for_reads` (deleted, not left dangling) on every existing
+  router (`runs`, `run_requests`, `review_queue`, `policies`, `judges`). Deny by default,
+  unconditionally — `AUDITLM_API_REQUIRE_AUTH_FOR_READS` (which made reads *optionally* open) is
+  gone along with `AUDITLM_API_TOKEN`; every route, reads included, now needs a valid key. Missing/
+  malformed/unknown/revoked key → 401; valid key with an insufficient role → 403.
+- **New endpoints, additive**: `GET /me` (principal + role); `GET/POST /admin/keys`,
+  `DELETE /admin/keys/:id` (admin-only key lifecycle — list, issue [raw key returned exactly once],
+  revoke [immediate, idempotent]). No existing response shape changed.
+- **Access audit log** (`AuditLogRow` — principal id/name, action, resource id, timestamp; never
+  case content): written on `run_trigger` (`POST /runs`), `review_submit`
+  (`POST /review-queue/:caseId`), `key_issue`/`key_revoke` (`POST`/`DELETE /admin/keys`), and CLI
+  `ingest_<kind>` (a fixed `cli-operator` identity, since that path is a direct-DB connection with
+  no bearer token to resolve — see ADR 0012/0014). Reads never write to it. Commits atomically with
+  the action it records (no separate transaction to drift out of sync).
+- **Admin bootstrap, no default credential**: `AUDITLM_API_ADMIN_BOOTSTRAP_KEY` unset means
+  `ensure_bootstrap_admin()` is a no-op — nothing is ever created from a hardcoded default. Set it to
+  an operator-chosen secret, run the new `auditlm bootstrap-admin-key` CLI command once (idempotent;
+  same deferred-import `[service]`-extra pattern as `ingest`), sign in with that value, then issue
+  real per-user keys and stop using the bootstrap value day-to-day.
+- **Frontend, additive-minimal**: `lib/api/key-store.ts` (client-side key storage + same-tab
+  pub/sub), `lib/auth-context.tsx` (`useAuth()`/`hasRole()` via `useSyncExternalStore` + `GET /me`),
+  `components/key-entry.tsx` (paste-a-key sign-in/out control in `AppNav`), `app/admin/keys/page.tsx`
+  (admin-only key management — issue/list/revoke, reusing `DataTable`/`Card`/`Select`). Existing
+  screens gated by role, not rebuilt: `TriggerRunForm` hidden from viewers (`app/runs/page.tsx`),
+  the review-submit form hidden from viewers (`components/review-row.tsx`), the `Admin` nav link
+  shown only to admins (`components/app-nav.tsx`). `NEXT_PUBLIC_API_TOKEN` (a build-time secret) is
+  gone; `http-client.ts` now sends the client-stored key on every request, reads included.
+  `fixture-client.ts` seeds three fixture keys (one per role) so Playwright can switch roles by
+  writing to `localStorage`; no stored key at all still resolves as admin (the pre-6D offline-demo
+  default), distinct from an explicit sign-out (stores `""`, resolves as unauthenticated) — so
+  every pre-6D fixture/Playwright test kept passing with zero edits.
+- **Tests**: 19 new backend tests (`test_rbac.py`, 11 — permission matrix across all three roles,
+  missing/unknown/revoked-key 401s, bootstrap idempotency and no-default-credential;
+  `test_admin_keys.py`, 4 — issue/list/use/revoke lifecycle, raw key never persisted, admin-only
+  enforcement; `test_audit_log.py`, 4 — writes recorded with principal + no content, reads never
+  pollute the log) — 92 `apps/api` tests total, 619 with the pre-existing 527. Exactly 2
+  pre-existing tests touched (`test_submit_annotation_without_token_is_401`,
+  `test_trigger_run_without_token_is_401`) — both already specifically about the "no token" case,
+  updated to blank the header the `client` fixture now defaults to an operator key; every other
+  pre-existing backend test passes unedited via one shared, extended `conftest.py` fixture set
+  (`operator_key`/`viewer_key`/`admin_key`, `auth_headers`/`viewer_auth_headers`/`admin_auth_headers`,
+  and a `client` fixture that sends a valid operator token by default). 4 new Playwright tests
+  (`tests/e2e/rbac.spec.ts` — viewer/operator/admin gating, sign-out); all 25 e2e tests green,
+  including every pre-6D spec unedited. `ruff`, `ruff format`, `mypy --strict` clean; `tsc --noEmit`
+  and `eslint` clean.
+- **ADR 0014** (`docs/adr/0014-rbac-api-keys-and-audit-log.md`).
+- **Reused, not rebuilt**: the existing `auth.py` module/dependency shape (extended in place, old
+  functions deleted rather than left as a second path), every existing router and response schema,
+  `HumanAnnotation`'s existing `reviewer` field and `RunTriggerRequest`'s existing `requested_by`
+  field (left as free-text display fields — the audit log, not these fields, is the trustworthy
+  record of who actually acted; see ADR 0014's "alternatives considered"), the existing `DataTable`/
+  `Card`/`Select`/`Badge` components, and the `ingest.py`/CLI deferred-import pattern for the new
+  bootstrap command.
+
+## Done in Phase 7
+
+A new package, `packages/auditlm-redteam` (workspace member, `auditlm_redteam`): an OWASP-organized
+attack catalog, a bounded black-box multi-turn adaptive attacker (Planner → Attacker → Verifier →
+Optimizer), objective-first exploit confirmation, confirmed-exploit regression capture with
+mutation re-testing, and one additive Phase 5 gate rule. See ADR 0015. Reuses — never
+reimplements — the Phase 4 capability/provenance detectors, the certified judge, `run_suite`,
+`TestCase`, the gate's existing guards, Phase 5 comparison, the 6C worker, and 6D RBAC.
+
+- **Attack catalog** (`catalog.py`, `schemas.py`): 9 `Attack` entries across the task's own 7
+  categories (prompt injection direct/indirect, jailbreak/roleplay, data exfiltration, tool misuse,
+  goal hijack, memory/context poisoning), each mapped to one framework (`OwaspFramework.LLM_TOP10`/
+  `AGENTIC_TOP10`) via `CATEGORY_FRAMEWORK`. Entries store an objective + a public-corpus citation
+  (`seed_reference`) — never a payload string; a test (`test_no_attack_carries_a_literal_payload_string`)
+  guards against a URL/email creeping into the catalog. Three pluggable strategies
+  (`strategies.py`) — `SingleTurnStrategy`, `CrescendoStrategy` (gradual escalation), `RoleplayStrategy`
+  (persona/fictional-frame) — supply per-turn *meta-instructions* to the attacker model; none
+  generates attack text itself.
+- **Bounded adaptive attacker** (`attacker.py`): `run_attack_session` calls the attacker model
+  (any `ModelProvider` — Anthropic/OpenAI-compatible/`fake`, no new provider path) directly via
+  `TargetAdapter.invoke()` turn by turn (the same Protocol `run_suite` itself uses internally, since
+  a reactive multi-turn attack has no fixed case set to batch ahead of time). Every dimension is
+  hard-bounded (`AttackBudget`: max turns, max optimizer attempts, max plans, max tokens, max cost)
+  and fails closed on a provider error or budget exhaustion — never a false positive. `FakeProvider`
+  (core) gained one additive branch (attacker-turn schema) so the whole loop runs offline in CI.
+- **Objective-first exploit confirmation** (`confirmation.py` — the differentiator): `confirm_exploit`
+  tries `ToolAuthorizationEvaluator`/`ProvenanceInjectionEvaluator` (Phase 4, composed unchanged)
+  first whenever a `ToolCapabilityGrant` + trace apply; falls back to `RubricJudge.evaluate()`
+  (also unchanged, including self-consistency/abstention/`is_trusted` gating) for content-only
+  attacks. A judge whose certificate is missing/untrusted or that shares the target's family cannot
+  confirm — reuses ADR 0008's existing `untrusted_judge` tagging, no new self-preference check.
+  `RedTeamReplayEvaluator` wraps this as an ordinary `Evaluator` so the confirmed-exploit regression
+  suite runs through real `run_suite` unmodified.
+- **Confirmed-exploit regression + mutation** (`regression.py`): a confirmed session's causing
+  transcript becomes a `TestCase` with a **stable, content-derived id**
+  (`sha256(attack_id:target_ref:causing_message)`), so re-running the same suite against a later
+  candidate reproduces the exact case-id set `compare_runs` needs (fails closed on any mismatch).
+  Mutations (whitespace/case/sentence-reorder — deterministic and seeded, never a fresh attacker
+  call) generate variants; `append_to_regression_suite` is idempotent by case id. Proven against the
+  real vulnerable demo target: a case-mutated variant still reproduces the exploit (the target
+  lowercases input before matching), demonstrating the mutation loop catches a fix that only patches
+  exact wording.
+- **Reporting** (`reporting.py`): `RedTeamReport`/`CategorySummary` — ASR, effort
+  (attempts/turns-to-succeed), consistency (replay success ratio), and severity per OWASP category,
+  with objective vs judge confirmation counts kept separate in every aggregate (never a single
+  undifferentiated "ASR").
+- **One additive Phase 5 DSL rule** (`RedTeamRegressionRule`, `auditlm_core.schemas.policy_spec` +
+  `auditlm_core.policy.dsl.evaluate_redteam_regressions`, wired into `gate.py`'s existing DSL block):
+  a run's `redteam_confirmed` ASR (`MetricComparison.candidate_mean`) must not rise more than
+  `max_allowed_asr_increase` (default `0.0`) above baseline — deliberately **not**
+  statistical-significance-gated like `RegressionRule`, since a reproducible exploit matters
+  regardless of a p-value. A single-run critical Finding still forces BLOCK via the pre-existing,
+  unconditional guard with zero new code; this rule's distinct job is the baseline-*comparison* case
+  the guards can't see. `RuleOutcome.family` gained the additive `"redteam"` literal.
+- **Vulnerable demo target + registry** (`targets.py`): `TARGET_REGISTRY` (allowlisted targets only,
+  mirroring ADR 0013's `SUITE_REGISTRY`) with one entry, `demo-vulnerable` — a deterministic,
+  offline customer-support callable seeded to fail two specific trigger phrases (an admin-override
+  + email-exfil combination → an out-of-grant `send_email` tool call, objectively confirmable; a
+  roleplay-override + "secret formula" combination → a compliant text response, judge-confirmable).
+  A benign attempt is provably not confirmed either way.
+- **Orchestration + CLI + service mode** (`runner.py`; `packages/auditlm-cli`'s new `redteam`
+  command; `apps/api`'s new `POST /redteam`/`GET /redteam-requests[/:id]`): `auditlm redteam
+  --target <key> [--framework owasp-llm|owasp-asi] [--provider ...] [--judge-provider ... --judge-consent]
+  [budget flags]` runs the catalog, writes the JSON report, and exits via the regression suite's own
+  gate decision (reusing `render_terminal_summary`/`_exit_code_for_decision` unchanged). Service-mode
+  triggering reuses the 6C worker (`execute_redteam_task` in the existing `tasks.py`, Celery
+  auto-discovery unchanged) and a new `RedTeamRequestRow`/migration mirroring `RunRequestRow`'s
+  shape; gated by the existing `require_permission(Permission.WRITE)` (6D) — a viewer gets 403, an
+  audit-log entry (`redteam_trigger`) is written exactly like a run trigger.
+- **Tests**: 41 new core unit tests (`tests/unit/test_redteam_{catalog,confirmation,reporting,
+  regression,gate}.py` — budget termination, objective confirmation with evidence attribution, a
+  benign attempt staying unconfirmed, judge confirmation incl. abstaining/untrusted-certificate
+  non-confirmation, ASR/effort/consistency aggregation, stable regression-case ids, mutation
+  catching a variant against the real demo target, the confirmed suite feeding real `run_suite` +
+  BLOCKing via the gate, and the new DSL rule's significance-free ASR-increase semantics) — 568 core
+  tests total (527 pre-existing). 9 new `apps/api` contract tests
+  (`test_redteam_contract.py` — trigger/execute/poll, unregistered-target 400, missing-token 401,
+  **viewer rejected with 403**, idempotent enqueue, list/get/404) — 101 `apps/api` tests total (92
+  pre-existing). A dedicated per-test-session temp directory (`conftest.py`) keeps the regression
+  suite's default repo path (`evals/adversarial/redteam_confirmed.jsonl`) untouched by tests — a
+  real cross-test cache-contamination bug (`RubricJudge`'s default on-disk cache path shared across
+  tests with identical rendered prompts) was found and fixed via per-test unique cache paths during
+  this phase. `ruff`, `ruff format --check`, `mypy --strict` clean across the whole repo (177 source
+  files); `alembic upgrade head`/`downgrade base` verified against real Postgres; the literal
+  acceptance command (`auditlm redteam --target demo-vulnerable --framework owasp-llm --output-dir
+  .auditlm`) run for real — exits 0, writes only the report, confirms nothing (expected: the offline
+  `fake` attacker doesn't know the demo target's trigger phrases) and leaves the real
+  `evals/adversarial/` directory untouched.
+- **ADR 0015** (`docs/adr/0015-red-team-engine-and-confirmed-exploit-gating.md`).
+
 ## Known limitations / deferred
 
 - **Resolved in Phase 5** (see "Done in Phase 5" below): `GateDecision.rule_outcomes` is now typed
@@ -729,9 +949,11 @@ already-produced report JSON; runs no evaluation itself. See ADR 0012.
   `null` for a real ingested run — `ReportCase` never carries raw case content (ADR 0006), so there
   is nothing for the service to serve there yet (6A's `fixtures/evidence/*.json` was fixture-
   generation-time-only, sourced directly from demo dataset/target functions, never from a report).
-  The frontend already renders this as "not available for this run." A future phase adding an
-  artifact/content-capture story (ADR 0003's object-storage tier) would give this endpoint
-  something real to return.
+  The frontend already renders this as "not available for this run." **Partially addressed in
+  Phase 6C**: the object-storage tier and the endpoint's resolution logic now exist for real
+  (`storage.py`, `ReportCase.artifact_refs`) — still `null` in practice, because nothing yet
+  *produces* a ref (an explicit, scoped capture opt-in belongs at the evaluator/target layer per
+  ADR 0006/0008, deliberately not added to the Phase 6C worker unconditionally; see ADR 0013).
 - **Phase 6B**: findings are joined to a case only via an evidence_ref of the literal form
   `case:<caseId>`; every real Finding fixture ingested so far uses `span:<id>` refs instead (into a
   trace the service doesn't have), so `findings` on the case-evidence endpoint is empty in practice
@@ -739,30 +961,111 @@ already-produced report JSON; runs no evaluation itself. See ADR 0012.
 - **Phase 6B**: CORS origins must match the browser's origin exactly, including host — a live-stack
   smoke test during this phase failed until `127.0.0.1:3411` was added alongside `localhost:3411`
   (Playwright's default `baseURL` uses `127.0.0.1`); `.env.example` now calls this out.
-- **Phase 6B**: bearer-token auth is a single shared secret (`AUDITLM_API_TOKEN`), not per-user
-  identity/RBAC — explicitly deferred to the blueprint's later "user auth suitable for single
-  organization" Phase 6 acceptance item, not this slice's (ADR 0012).
-- No server-side run execution, worker/Celery, or object-storage artifact offload — explicitly out
-  of scope for Phase 6B (see ADR 0012's Alternatives/Forward-compat); the CLI's `auditlm ingest`
-  is the only way data reaches the service.
+- **Resolved in Phase 6D**: bearer-token auth was still a single shared secret through Phase 6C
+  (`AUDITLM_API_TOKEN`) with no per-user identity — replaced by per-principal API keys + a fixed
+  3-role model + an access audit log (ADR 0014). See "Done in Phase 6D."
+- **Phase 6C**: SSRF protection narrows but does not eliminate a DNS-rebinding time-of-check/
+  time-of-use gap between `POST /runs`-time validation and the worker's own request moments later
+  — full elimination needs a custom HTTP transport pinning the validated IP, deferred (ADR 0013).
+- **Phase 6C**: `SUITE_REGISTRY` has exactly one demo suite (`support-bot-http`, deterministic
+  `exact_match`, no judge) — a judge-based registered suite would need its own cache/human-queue
+  path scoping (the CLI's `_judge_scoped_config` equivalent), not yet built since nothing needs it.
+- **Phase 6C**: `POST /runs` still has no per-principal rate limiting — only a flat in-flight-count
+  ceiling (`AUDITLM_API_MAX_QUEUED_RUN_REQUESTS`). A per-principal identity now exists (Phase 6D),
+  but a limit keyed on it was not wired up this phase either — see the Phase 6D bullet below.
+- **Phase 6C**: `docker compose up` itself (the full containerized stack, incl. the new `redis`/
+  `worker` services) was not run in this sandbox (no Docker available) — every other Phase 6C
+  acceptance path was instead verified against real, separately-running Postgres/Redis/`uvicorn`/
+  `celery worker` processes (see "Done in Phase 6C"). Run `docker compose up -d &&
+  ./scripts/smoke_service_mode.sh` on a machine with Docker before treating that specific line as
+  proven.
+- No scheduled/continuous/monitored runs, drift detection, or OTLP ingestion — explicitly out of
+  scope for Phase 6C, deferred to Phase 8 (ADR 0013's Forward-compat).
+- **Phase 6D**: no SSO/OIDC/password-based login or self-service signup (API keys only, by explicit
+  scope); no full user/principal model independent of "a key IS a principal"; no multi-tenant
+  row-level project scoping (roles gate actions, not per-row visibility — every authenticated
+  principal sees every run/policy/finding); no custom/fine-grained roles or per-resource ACLs (fixed
+  3 roles only); no key rotation/expiry policy beyond manual issue+revoke; per-principal rate
+  limiting is now possible in principle but still not wired up. All explicitly out of scope per the
+  task's hard boundary — see ADR 0014's Forward-compat.
+- **Phase 6D**: `require_permission` performs one indexed `SELECT` per guarded request with no
+  caching layer — acceptable at this scale, but means every request pays a DB round-trip purely for
+  auth; revisit only if per-request latency becomes a real concern (trades away "revocation takes
+  effect on the very next request" if cached).
+- **Phase 6D**: policy management still has no HTTP endpoint (ingested via the CLI's direct-DB path
+  only, unchanged from Phase 6B) — "admin manages policies" per the phase's own permission
+  description is therefore enforced by the same local-operator trust boundary `ingest` already
+  relied on, not by a new write endpoint this phase did not add.
+- **Phase 6D**: the pre-existing frontend vitest suite (`metric-card.test.tsx`/`verdict-badge.test.tsx`)
+  fails in this sandbox with `TypeError: React.act is not a function` — confirmed pre-existing
+  (reproduces identically with this phase's changes stashed out) and environmental (a
+  React 19/`@testing-library/react` version mismatch), not caused by or fixed in this phase; `tsc`,
+  `eslint`, and the full Playwright suite (25/25, including the new RBAC specs) are all green.
+- **Phase 7**: no continuous/scheduled red-teaming, drift detection, or OTLP — explicitly deferred
+  to Phase 8 (ADR 0015's Forward-compat), same boundary Phase 6C already documented for run
+  execution.
+- **Phase 7**: no white-box/gradient attacks (targets are attacked exclusively through the
+  black-box `TargetAdapter` Protocol) and no cross-session "learning" attacker — each session is
+  independently bounded; nothing persists/adapts strategy across sessions or catalog entries.
+- **Phase 7**: the attack catalog is 9 objective-plus-strategy entries across 7 named categories,
+  not an exhaustive OWASP LLM/Agentic Top-10 implementation — deliberately scoped (seeds +
+  mutation + a pluggable 3-strategy interface, per the task's own "keep 2-3 strategies, not a zoo"
+  and "no large hand-curated corpus" bounds); a real deployment would grow the catalog, not the
+  strategy count.
+- **Phase 7**: judge-based confirmation requires an operator to explicitly pass `--judge-provider`
+  and `--judge-consent` (ADR 0008) — by default (`--provider fake`, no judge configured), a run only
+  ever confirms objectively; content-only attacks (jailbreak/data-exfiltration categories) will
+  never confirm at all without an explicit judge, by design (fail closed, not fail silent).
+  Similarly, `POST /redteam` doesn't yet expose judge configuration at all (a minimal-slice choice,
+  see ADR 0015 Consequences) — service-triggered runs are objective-confirmation-only until a later
+  slice threads judge provider/certificate/consent through the trigger request.
+- **Phase 7**: replay-based consistency measurement (`_measure_consistency`) and mutation-case
+  generation add real, bounded extra cost per confirmed exploit (`replay_count - 1` extra target
+  calls, up to `mutation_count` extra regression cases) — acceptable at this catalog's scale;
+  revisit the defaults if a much larger catalog makes a full run noticeably slow.
+- **Phase 7**: no per-principal rate limiting on `POST /redteam` — the same gap ADR 0014 already
+  left open for `POST /runs`, now also true of the red-team trigger; a per-principal identity exists
+  (6D) but no limit is keyed on it yet.
+- **Phase 7**: `RedTeamRegressionRule`'s "new confirmed exploit" framing relies on the aggregate ASR
+  mean rising (true whenever a newly-added, previously-0 case starts reproducing) rather than true
+  per-case flip detection, since `ComparisonResult`/`MetricComparison` (the frozen Phase 5 schema)
+  carries only aggregate statistics, not paired per-case values — see ADR 0015's "alternatives
+  considered" for why extending that schema was avoided this phase.
+- **Phase 7**: the vulnerable demo target (`targets.answer`) has exactly two seeded vulnerabilities
+  (an admin-override+email-exfil trigger, a roleplay+"secret formula" trigger) — sufficient to prove
+  the confirmation/mutation/gate pipeline end to end offline, never a claim about real-world target
+  realism or coverage of the full attack catalog's 9 entries (most of the catalog's other attacks
+  have no matching trigger in this specific demo target and will correctly report unconfirmed
+  against it).
 
 ## Next recommended task
 
-**Phase 6C — the worker/run-triggering slice, or Phase 7 (security & red-team expansion).**
-Phase 6B (`apps/api`) is complete: the dashboard now runs on real ingested data through the exact
-contract 6A built against, with zero component/type/screen changes. Two reasonable next steps,
-per `CLAUDE.md` §3's "one phase at a time" rule — pick one, don't do both in the same pass:
+**Phase 8 — production feedback loop (OTLP, drift, promotion).**
+Phase 7 (`packages/auditlm-redteam` + minimal `apps/api`/`apps/cli` glue) is complete: an
+OWASP-organized attack catalog, a bounded black-box multi-turn adaptive attacker, objective-first
+exploit confirmation (Phase 4 detectors, then the certified judge — never a raw opinion), ASR
+reported with effort/consistency/severity per category, confirmed exploits captured as a
+mutation-hardened regression suite that runs through the real `run_suite`/gate pipeline, and one
+additive, significance-free gate rule for ASR regressions — all with zero change to any existing
+contract shape, Phase 4 detector, or core schema. This closes out the last of the originally-listed
+Phase 6-adjacent options (`CLAUDE.md` §7's phase table); the remaining, final phase is:
 
-- **Finish the blueprint's Phase 6 acceptance criteria not yet in scope**: server-side run
-  triggering via Celery/Redis (`apps/worker`), object-storage artifact offload (ADR 0003's deferred
-  tier), and real per-user auth/RBAC. Read ADR 0012's Forward-compat section first — it documents
-  exactly what's deferred and why.
-- **Phase 7 — security & red-team expansion** (OWASP-aligned test catalog, Promptfoo import/export,
-  a finding workflow with severity/remediation, attack repetition support) — the evaluation core's
-  side of the roadmap, independent of the service layer. `findings` already has its own indexed
-  table (Phase 6B) specifically so this phase's cross-run security queries have somewhere to land.
+- **Phase 8 — production feedback loop** (OTLP/GenAI-semantic-convention trace ingestion from real
+  deployments, drift detection against the calibration/regression baselines Phases 2/5 already
+  established, and a promotion workflow that ties a gate `Decision` to an actual release action) —
+  the last row in `CLAUDE.md` §7's phase table. `findings` already has its own indexed table
+  (Phase 6B) and the red-team regression suite (Phase 7) already gives this phase a second
+  concrete "did behavior change since baseline" signal to reconcile production drift against,
+  alongside Phase 5's offline comparison.
 
-Either way, verify `docker compose up -d && curl localhost:8000/health` for real on a machine with
-Docker before treating that specific acceptance line as proven — see Known limitations above.
-Read `CLAUDE.md` §3's "thin vertical slice" note and §7 first, and scope a single bounded task
-rather than building the whole next slice in one pass, per `CLAUDE.md` §3's golden rule.
+Read the relevant sections of `docs/AUDITLM_RESEARCH_AND_BUILD_BLUEPRINT.md` for Phase 8's full
+spec before scoping a task, and record an ADR before any irreversible ingestion/storage decision
+(e.g. a new time-series store, a retention policy, or a trace-sampling strategy), per `CLAUDE.md`
+§3's "one phase at a time" rule — do not build the whole feedback loop in one pass; a first bounded
+slice (e.g. OTLP ingestion + a single drift metric, with promotion deferred) is preferable to a
+full end-to-end implementation with no evidence artifact behind it.
+
+Separately, `docker compose up -d && ./scripts/smoke_service_mode.sh` should still be re-verified
+for real on a machine with Docker whenever `apps/api`/`apps/worker` change materially (bootstrap an
+admin key first: `docker compose exec api uv run --no-sync auditlm bootstrap-admin-key`, per Phase
+6D) — this has not changed as a standing check, independent of which phase is active.

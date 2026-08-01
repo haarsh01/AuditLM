@@ -14,6 +14,7 @@ from datetime import datetime
 
 from pydantic import Field
 
+from auditlm_core.schemas.artifact import ArtifactRef
 from auditlm_core.schemas.base import AuditLMModel
 from auditlm_core.schemas.comparison import ComparisonResult
 from auditlm_core.schemas.entities import Finding
@@ -38,7 +39,8 @@ class ReportManifest(AuditLMModel):
 
 class ReportCase(AuditLMModel):
     """One entry of the report's ``cases`` array — matches the dict built in
-    ``auditlm_core.runner.local.run_suite`` field-for-field."""
+    ``auditlm_core.runner.local.run_suite`` field-for-field, plus the Phase 6C additive
+    ``artifact_refs`` key (report_schema_version 1.3.0)."""
 
     case_id: str
     risk_level: RiskLevel
@@ -46,6 +48,7 @@ class ReportCase(AuditLMModel):
     target_status: EvaluationStatus
     target_error: str | None = None
     results: list[EvaluationResult] = Field(default_factory=list)
+    artifact_refs: dict[str, ArtifactRef] | None = None
 
 
 class ReportRun(AuditLMModel):

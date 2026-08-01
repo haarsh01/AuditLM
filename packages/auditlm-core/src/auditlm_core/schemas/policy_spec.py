@@ -95,6 +95,25 @@ class RegressionRule(AuditLMModel):
     description: str = ""
 
 
+class RedTeamRegressionRule(AuditLMModel):
+    """Phase 7 (ADR 0015): a confirmed-exploit metric must not rise vs baseline. Deliberately
+    **not** ``RegressionRule`` reused with a direction flag: a security exploit's significance
+    isn't statistical — one new reproducible exploit matters regardless of p-value/power, so this
+    rule compares ``candidate_mean``/``baseline_mean`` directly (both already the metric's
+    per-case-boolean mean, i.e. the run's ASR for that metric) with no significance test gating it.
+    ``max_allowed_asr_increase`` defaults to ``0.0``: any rise at all (including a brand-new
+    confirmed exploit on a case that was clean at baseline, the common case) fails the rule. N/A
+    (no baseline) when no ``ComparisonResult`` is supplied to the gate — identical convention to
+    ``RegressionRule``/``PowerRule``."""
+
+    id: str
+    metric: str
+    max_allowed_asr_increase: float = 0.0
+    severity: Literal["warn", "block"] = "block"
+    slice: str | None = None
+    description: str = ""
+
+
 class PowerRule(AuditLMModel):
     """The Phase 5 differentiator: ``metric`` (overall, or restricted to one ``slice``) must have
     been measured with at least ``min_power`` (against a conventional small real effect — see
@@ -140,6 +159,9 @@ class PolicySpec(AuditLMModel):
     requirements: list[RequirementRule] = Field(default_factory=list)
     regressions: list[RegressionRule] = Field(default_factory=list)
     power_requirements: list[PowerRule] = Field(default_factory=list, alias="powerRequirements")
+    redteam_regressions: list[RedTeamRegressionRule] = Field(
+        default_factory=list, alias="redteamRegressions"
+    )
 
 
 class RuleOutcome(AuditLMModel):
@@ -147,7 +169,7 @@ class RuleOutcome(AuditLMModel):
     decision (blueprint §17.3 step 9, "persist all rule outcomes, not only the final decision")."""
 
     rule: str
-    family: Literal["guard", "hard_block", "requirement", "regression", "power"]
+    family: Literal["guard", "hard_block", "requirement", "regression", "power", "redteam"]
     passed: bool
     applicable: bool = True
     reason: str = ""
@@ -162,6 +184,7 @@ __all__ = [
     "RequirementRule",
     "RegressionRule",
     "PowerRule",
+    "RedTeamRegressionRule",
     "PolicySpec",
     "RuleOutcome",
 ]

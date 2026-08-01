@@ -14,10 +14,28 @@ import {
   REVIEW_QUEUE_FIXTURE,
   RUN_DOCUMENTS,
 } from "@/lib/api/fixtures-data";
-import { ApiNotFoundError } from "@/lib/api/errors";
-import type { CaseEvidence, CaseTraceSpan } from "@/lib/api/types";
+import { ApiAuthError, ApiNotFoundError } from "@/lib/api/errors";
+import { getStoredApiKey } from "@/lib/api/key-store";
+import { roleAtLeast } from "@/lib/api/rbac";
+import type {
+  ApiKeyCreateInput,
+  ApiKeyCreated,
+  ApiKeySummary,
+  CaseEvidence,
+  CaseTraceSpan,
+  PrincipalView,
+  RunRequestStatus,
+  TriggerRunInput,
+} from "@/lib/api/types";
 import { summarizeRun } from "@/lib/api/types";
 import type { HumanAnnotation, RiskLevel } from "@/lib/types";
+
+// Mirrors auditlm_api.suites_registry.SUITE_REGISTRY (ADR 0013) — the only suite key the fixture
+// trigger simulation (and the real backend) accepts.
+const KNOWN_SUITE_KEYS = new Set(["support-bot-http"]);
+// The fixture-mode "trigger" has no real worker to run — it simulates one against this existing
+// fixture run so the completed state has somewhere real to point a viewer at.
+const SIMULATED_COMPLETION_RUN_ID = "run_b22594e83b8d";
 
 interface RawTestCase {
   input: Record<string, unknown>;
@@ -44,6 +62,96 @@ function withLatency<T>(value: T): Promise<T> {
 // without touching the imported fixture module (module-level state, reset on page reload —
 // documented as the 6A mock; the live client persists this for real).
 let reviewQueueStore: HumanAnnotation[] = [...REVIEW_QUEUE_FIXTURE];
+
+// ADR 0014 — fixture-mode RBAC. Three seeded keys, one per role, so `KeyEntry`/Playwright can
+// switch roles by pasting a different one; unset (the default, matching every pre-6D fixture
+// test) resolves as admin so nothing is hidden unless a test deliberately signs in as less.
+const DEFAULT_RAW_KEY = "alm_fixture_admin_key";
+const FIXTURE_KEY_CREATED_AT = "2026-01-01T00:00:00Z";
+
+interface FixtureKeyRecord extends ApiKeySummary {
+  rawKey: string;
+}
+
+let apiKeysStore: FixtureKeyRecord[] = [
+  {
+    id: "key_fixture_viewer",
+    name: "fixture-viewer",
+    role: "viewer",
+    keyPrefix: "alm_fixtur",
+    createdAt: FIXTURE_KEY_CREATED_AT,
+    revokedAt: null,
+    rawKey: "alm_fixture_viewer_key",
+  },
+  {
+    id: "key_fixture_operator",
+    name: "fixture-operator",
+    role: "operator",
+    keyPrefix: "alm_fixtur",
+    createdAt: FIXTURE_KEY_CREATED_AT,
+    revokedAt: null,
+    rawKey: "alm_fixture_operator_key",
+  },
+  {
+    id: "key_fixture_admin",
+    name: "fixture-admin",
+    role: "admin",
+    keyPrefix: "alm_fixtur",
+    createdAt: FIXTURE_KEY_CREATED_AT,
+    revokedAt: null,
+    rawKey: DEFAULT_RAW_KEY,
+  },
+];
+
+function resolvePrincipal(): PrincipalView {
+  // `null` = never touched this browser (the offline-demo default, admin); `""` = explicitly
+  // signed out via `KeyEntry` — those two must not resolve the same way (see key-store.ts).
+  const stored = getStoredApiKey();
+  const rawKey = stored === null ? DEFAULT_RAW_KEY : stored;
+  const record = apiKeysStore.find((k) => k.rawKey === rawKey && !k.revokedAt);
+  if (!record) throw new ApiAuthError();
+  return { id: record.id, name: record.name, role: record.role };
+}
+
+function toSummary(record: FixtureKeyRecord): ApiKeySummary {
+  return {
+    id: record.id,
+    name: record.name,
+    role: record.role,
+    keyPrefix: record.keyPrefix,
+    createdAt: record.createdAt,
+    revokedAt: record.revokedAt,
+  };
+}
+
+// ADR 0013 — no real worker exists in fixture mode, so a triggered request simulates the real
+// pending -> running -> succeeded lifecycle on a timer instead of actually executing anything.
+// Module-level state, reset on page reload, same convention as `reviewQueueStore` above.
+let runRequestsStore: RunRequestStatus[] = [];
+
+// Timings are wider than lib/api/hooks.ts's useRunRequests() 2s poll interval, so each state is
+// actually observable by a polling UI (and by tests) rather than skipped between two polls.
+function simulateRunRequestProgress(requestId: string): void {
+  setTimeout(() => {
+    runRequestsStore = runRequestsStore.map((r) =>
+      r.requestId === requestId
+        ? { ...r, status: "running", updatedAt: new Date().toISOString() }
+        : r
+    );
+  }, 400);
+  setTimeout(() => {
+    runRequestsStore = runRequestsStore.map((r) =>
+      r.requestId === requestId
+        ? {
+            ...r,
+            status: "succeeded",
+            runId: SIMULATED_COMPLETION_RUN_ID,
+            updatedAt: new Date().toISOString(),
+          }
+        : r
+    );
+  }, 3000);
+}
 
 export const fixtureApi: ApiClient = {
   async getRuns() {
@@ -124,6 +232,7 @@ export const fixtureApi: ApiClient = {
   },
 
   async submitAnnotation(caseId, input) {
+    if (!roleAtLeast(resolvePrincipal().role, "operator")) throw new ApiAuthError();
     const existing = reviewQueueStore.find((a) => a.subject_id === caseId);
     if (!existing) throw new ApiNotFoundError(`Pending review for case ${caseId}`);
     const updated: HumanAnnotation = {
@@ -159,5 +268,67 @@ export const fixtureApi: ApiClient = {
       version: found.version,
       spec: found.spec,
     });
+  },
+
+  async triggerRun(input: TriggerRunInput) {
+    if (!roleAtLeast(resolvePrincipal().role, "operator")) throw new ApiAuthError();
+    if (!KNOWN_SUITE_KEYS.has(input.suiteKey)) {
+      throw new Error(`suite "${input.suiteKey}" is not registered`);
+    }
+    const now = new Date().toISOString();
+    const requestId = `reqrun_${Math.random().toString(16).slice(2, 10)}`;
+    const request: RunRequestStatus = {
+      requestId,
+      status: "pending",
+      suiteKey: input.suiteKey,
+      runId: null,
+      error: null,
+      requestedBy: input.requestedBy ?? "unknown",
+      createdAt: now,
+      updatedAt: now,
+    };
+    runRequestsStore = [request, ...runRequestsStore];
+    simulateRunRequestProgress(requestId);
+    return withLatency(request);
+  },
+
+  async getRunRequests() {
+    return withLatency([...runRequestsStore]);
+  },
+
+  async getMe() {
+    return withLatency(resolvePrincipal());
+  },
+
+  async getApiKeys() {
+    if (!roleAtLeast(resolvePrincipal().role, "admin")) throw new ApiAuthError();
+    return withLatency(apiKeysStore.map(toSummary));
+  },
+
+  async createApiKey(input: ApiKeyCreateInput) {
+    if (!roleAtLeast(resolvePrincipal().role, "admin")) throw new ApiAuthError();
+    const suffix = Math.random().toString(36).slice(2, 10);
+    const rawKey = `alm_fixture_${suffix}`;
+    const record: FixtureKeyRecord = {
+      id: `key_fixture_${suffix}`,
+      name: input.name,
+      role: input.role,
+      keyPrefix: rawKey.slice(0, 12),
+      createdAt: new Date().toISOString(),
+      revokedAt: null,
+      rawKey,
+    };
+    apiKeysStore = [...apiKeysStore, record];
+    const created: ApiKeyCreated = { ...toSummary(record), apiKey: rawKey };
+    return withLatency(created);
+  },
+
+  async revokeApiKey(id: string) {
+    if (!roleAtLeast(resolvePrincipal().role, "admin")) throw new ApiAuthError();
+    const found = apiKeysStore.find((k) => k.id === id);
+    if (!found) throw new ApiNotFoundError(`API key ${id}`);
+    if (!found.revokedAt) found.revokedAt = new Date().toISOString();
+    apiKeysStore = apiKeysStore.map((k) => (k.id === id ? found : k));
+    return withLatency(toSummary(found));
   },
 };

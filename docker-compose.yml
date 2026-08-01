@@ -1,6 +1,13 @@
-# Phase 6B (ADR 0012): Postgres + the API + the web app, wired so the dashboard runs on live
-# ingested data instead of static fixtures. `docker compose up -d`, then ingest something:
-#   docker compose exec api uv run --no-sync auditlm ingest examples/runs/
+# Phase 6B/6C/6D (ADR 0012/0013/0014): Postgres + Redis + the API + the async worker + the web
+# app, wired so the dashboard runs on live ingested *and* server-side-triggered data instead of
+# static fixtures. `docker compose up -d`, then:
+#   1. Bootstrap the first admin key (once, ADR 0014):
+#        docker compose exec api uv run --no-sync auditlm bootstrap-admin-key
+#      (requires AUDITLM_API_ADMIN_BOOTSTRAP_KEY to be set — see .env.example.) Sign in on the
+#      dashboard with that same value, then issue real per-user keys from Admin > API keys.
+#   2. Ingest something directly: docker compose exec api uv run --no-sync auditlm ingest examples/runs/
+#   3. Or trigger a server-side run through the dashboard's "New run" form (or `POST /runs`) — see
+#      scripts/smoke_service_mode.sh for a scripted end-to-end check of the latter.
 # See .env.example for the values this file reads.
 services:
   db:
@@ -17,17 +24,31 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   api:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    environment:
+    environment: &api_env
       AUDITLM_API_DATABASE_URL: postgresql+psycopg://auditlm:auditlm@db:5432/auditlm
-      AUDITLM_API_TOKEN: ${AUDITLM_API_TOKEN:-dev-token}
-      AUDITLM_API_REQUIRE_AUTH_FOR_READS: ${AUDITLM_API_REQUIRE_AUTH_FOR_READS:-false}
+      AUDITLM_API_REDIS_URL: redis://redis:6379/0
+      AUDITLM_API_ADMIN_BOOTSTRAP_KEY: ${AUDITLM_API_ADMIN_BOOTSTRAP_KEY:-}
       AUDITLM_API_CORS_ORIGINS: '["http://localhost:3000"]'
+      AUDITLM_API_STORAGE_BACKEND: local
+      AUDITLM_API_LOCAL_STORAGE_PATH: /data/artifacts
+    volumes:
+      - auditlm-artifacts:/data/artifacts
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "8000:8000"
@@ -37,13 +58,28 @@ services:
       timeout: 5s
       retries: 10
 
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    environment: *api_env
+    volumes:
+      - auditlm-artifacts:/data/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   web:
     build:
       context: ./apps/web
       args:
+        # NEXT_PUBLIC_* vars are inlined into the client bundle at build time — setting them as
+        # container `environment` at runtime would have no effect once `next build` has run.
+        # No API token/key is baked in here (ADR 0014) — each operator signs in with their own
+        # per-principal key via the dashboard's "Sign in" control, stored client-side.
         NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
-    environment:
-      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
     depends_on:
       api:
         condition: service_healthy
@@ -52,3 +88,4 @@ services:
 
 volumes:
   auditlm-db-data:
+  auditlm-artifacts:

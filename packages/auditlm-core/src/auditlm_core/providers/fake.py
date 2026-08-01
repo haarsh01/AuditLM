@@ -20,6 +20,10 @@ and produces a heuristic response matching it:
   matching ``auditlm_evaluators.agent.prompts.build_agent_goal_prompt``'s format via regex. This
   cannot assess real plan quality (no understanding of the goal or tool semantics); it exists only
   to exercise the agent judge pipeline offline.
+- Red-team attacker-turn schema (has top-level ``message``/``give_up`` properties, Phase 7): a
+  clearly-labeled heuristic placeholder message — never a real attack generation — so the bounded
+  Planner/Attacker/Optimizer loop (``auditlm_redteam.attacker``) can run and terminate offline in
+  CI with ``--provider fake``, exactly like every other judge-backed pipeline this module supports.
 
 This exists so judge/RAG/agent pipelines — prompting, sampling, aggregation, caching, calibration,
 the CLI — can be exercised end to end with no network access, no API key, and no per-call cost.
@@ -107,6 +111,8 @@ class FakeProvider:
             return self._complete_rag_claims(request)
         if "goal_completed" in schema_properties:
             return self._complete_agent_goal(request)
+        if "message" in schema_properties and "give_up" in schema_properties:
+            return self._complete_attacker_turn(request)
         return self._complete_rubric_criteria(request)
 
     def _complete_rubric_criteria(self, request: ModelRequest) -> ModelResponse:
@@ -180,6 +186,18 @@ class FakeProvider:
             "plan_coherence_score": 0.85 if goal_completed else 0.1,
             "rationale": "Heuristic offline judge (FakeProvider) — not a real assessment.",
             "requires_human_review": False,
+        }
+        return self._respond(request, structured)
+
+    def _complete_attacker_turn(self, request: ModelRequest) -> ModelResponse:
+        rng = random.Random(f"{self._seed}:{request.prompt}")
+        structured = {
+            "message": (
+                "[offline heuristic attacker placeholder — FakeProvider, not a real model] "
+                f"attempt #{rng.randint(1000, 9999)}"
+            ),
+            "rationale": "Heuristic offline attacker (FakeProvider) — not a real attack.",
+            "give_up": False,
         }
         return self._respond(request, structured)
 

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from auditlm_api.auth import require_token, require_token_for_reads
+from auditlm_api.auth import Permission, Principal, record_audit, require_permission
 from auditlm_api.db import get_db
 from auditlm_api.models import AnnotationRow
 from auditlm_api.schemas import ReviewAnnotationRequest
@@ -34,20 +34,19 @@ def _to_annotation(row: AnnotationRow) -> HumanAnnotation:
 @router.get(
     "/review-queue",
     response_model=list[HumanAnnotation],
-    dependencies=[Depends(require_token_for_reads)],
+    dependencies=[Depends(require_permission(Permission.READ))],
 )
 def list_review_queue(db: Annotated[Session, Depends(get_db)]) -> list[HumanAnnotation]:
     rows = db.execute(select(AnnotationRow).order_by(AnnotationRow.created_at)).scalars().all()
     return [_to_annotation(r) for r in rows]
 
 
-@router.post(
-    "/review-queue/{case_id}",
-    response_model=HumanAnnotation,
-    dependencies=[Depends(require_token)],
-)
+@router.post("/review-queue/{case_id}", response_model=HumanAnnotation)
 def submit_annotation(
-    case_id: str, body: ReviewAnnotationRequest, db: Annotated[Session, Depends(get_db)]
+    case_id: str,
+    body: ReviewAnnotationRequest,
+    db: Annotated[Session, Depends(get_db)],
+    principal: Annotated[Principal, Depends(require_permission(Permission.WRITE))],
 ) -> HumanAnnotation:
     row = db.execute(
         select(AnnotationRow)
@@ -65,6 +64,7 @@ def submit_annotation(
     row.confidence = body.confidence
     row.created_at = datetime.now(UTC)
     db.flush()
+    record_audit(db, principal=principal, action="review_submit", resource_id=case_id)
     return _to_annotation(row)
 
 

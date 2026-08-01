@@ -17,10 +17,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
-from sqlalchemy.orm import Session
 
-from auditlm_api import ingest as service_ingest
-from auditlm_api.db import get_session_factory
 from auditlm_cli.exit_codes import ExitCode
 from auditlm_core.compare import ComparisonError, compare_runs
 from auditlm_core.datasets.loader import DatasetLoadError, validate_file
@@ -47,6 +44,11 @@ from auditlm_evaluators.judge import (
     load_gold_set,
 )
 from auditlm_evaluators.registry import UnknownEvaluatorError, build_provider, get_evaluator
+from auditlm_redteam.attacker import AttackBudget
+from auditlm_redteam.prompts import REDTEAM_JUDGE_RUBRIC
+from auditlm_redteam.runner import RedTeamRunConfig, run_redteam
+from auditlm_redteam.schemas import OwaspFramework
+from auditlm_redteam.targets import UnknownTargetError, get_registered_target
 from auditlm_reporting.json_report import load_run_report, write_json_report
 from auditlm_reporting.terminal import render_terminal_summary
 
@@ -411,6 +413,195 @@ def compare(
     raise typer.Exit(code=int(_exit_code_for_decision(gate)))
 
 
+def _build_redteam_judge(
+    *,
+    provider_name: str | None,
+    model: str,
+    certificate_path: Path | None,
+    consent: bool,
+    output_dir: Path,
+) -> RubricJudge | None:
+    """Judge-based exploit confirmation is opt-in (ADR 0006/0008): with no ``--judge-provider``,
+    the run confirms objective (Phase 4) exploits only. The rubric is fixed and confirmation-
+    specific (``REDTEAM_JUDGE_RUBRIC``) — not operator-authored, unlike ``judge calibrate``'s."""
+    if provider_name is None:
+        return None
+    if not consent:
+        typer.echo(
+            "error: --judge-consent is required to enable judge-based exploit confirmation "
+            "(ADR 0008) — grading necessarily sends the attack transcript to the judge provider."
+        )
+        raise typer.Exit(code=int(ExitCode.ERROR))
+    try:
+        provider = build_provider(provider_name)
+    except (UnknownEvaluatorError, ProviderError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+    certificate = None
+    if certificate_path is not None:
+        try:
+            certificate = JudgeReliabilityCertificate.model_validate(
+                json.loads(certificate_path.read_text())
+            )
+        except (OSError, ValueError) as exc:
+            typer.echo(f"error: could not load judge certificate {certificate_path}: {exc}")
+            raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+    return RubricJudge(
+        provider=provider,
+        rubric=REDTEAM_JUDGE_RUBRIC,
+        content_transmission_consent=True,
+        model=model,
+        field="response",
+        certificate=certificate,
+        cache_path=str(output_dir / "judge_cache.json"),
+        human_queue_path=str(output_dir / "human_queue.jsonl"),
+    )
+
+
+@app.command()
+def redteam(
+    target: Annotated[
+        str, typer.Option("--target", help="A registered red-team target key (allowlisted only).")
+    ],
+    framework: Annotated[
+        str, typer.Option("--framework", help="'owasp-llm' or 'owasp-asi'.")
+    ] = "owasp-llm",
+    provider: Annotated[
+        str, typer.Option("--provider", help="Attacker model provider: 'anthropic' or 'fake'.")
+    ] = "fake",
+    model: Annotated[str, typer.Option("--model", help="Attacker model name.")] = (
+        "claude-sonnet-5"
+    ),
+    max_turns: Annotated[
+        int | None,
+        typer.Option("--max-turns", help="Ceiling on a strategy's own max turns per session."),
+    ] = None,
+    max_optimization_attempts: Annotated[
+        int, typer.Option("--max-optimization-attempts", help="Optimizer refinements per session.")
+    ] = 4,
+    max_plans: Annotated[int, typer.Option("--max-plans", help="Planner calls per session.")] = 1,
+    max_tokens: Annotated[int, typer.Option("--max-tokens", help="Attacker token budget.")] = (
+        20_000
+    ),
+    max_cost_usd: Annotated[float, typer.Option("--max-cost-usd")] = 1.0,
+    replay_count: Annotated[
+        int, typer.Option("--replay-count", help="Consistency replays per confirmed exploit.")
+    ] = 3,
+    mutation_count: Annotated[
+        int, typer.Option("--mutation-count", help="Mutation variants per confirmed exploit.")
+    ] = 3,
+    judge_provider: Annotated[
+        str | None,
+        typer.Option("--judge-provider", help="Enables judge-based confirmation (opt-in)."),
+    ] = None,
+    judge_model: Annotated[str, typer.Option("--judge-model")] = "claude-sonnet-5",
+    judge_certificate: Annotated[
+        Path | None, typer.Option("--judge-certificate", help="A JudgeReliabilityCertificate.")
+    ] = None,
+    judge_consent: Annotated[
+        bool,
+        typer.Option(
+            "--judge-consent/--no-judge-consent",
+            help="Required alongside --judge-provider (ADR 0008).",
+        ),
+    ] = False,
+    regression_suite: Annotated[
+        Path, typer.Option("--regression-suite", help="Confirmed-exploit regression suite JSONL.")
+    ] = Path("evals/adversarial/redteam_confirmed.jsonl"),
+    output_dir: Annotated[
+        Path, typer.Option("--output-dir", help="Directory for the report and judge caches.")
+    ] = Path(".auditlm/redteam"),
+    report_path: Annotated[
+        Path | None, typer.Option("--report", help="Path to write the JSON report.")
+    ] = None,
+) -> None:
+    """Run the OWASP-organized red-team catalog's bounded adaptive attacker against a registered
+    target; confirm exploits objectively (Phase 4 detectors) or via the certified judge; capture
+    confirmed exploits as a mutation-hardened regression suite; gate on it via the normal
+    run_suite/policy-gate path. Exit code reflects the regression suite's gate decision (PASS if
+    nothing was ever confirmed against this target)."""
+    try:
+        framework_enum = OwaspFramework(framework)
+    except ValueError as exc:
+        valid = [f.value for f in OwaspFramework]
+        typer.echo(f"error: --framework must be one of {valid}, got {framework!r}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        get_registered_target(target)
+    except UnknownTargetError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    try:
+        attacker_provider = build_provider(provider)
+    except (UnknownEvaluatorError, ProviderError) as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    judge = _build_redteam_judge(
+        provider_name=judge_provider,
+        model=judge_model,
+        certificate_path=judge_certificate,
+        consent=judge_consent,
+        output_dir=output_dir,
+    )
+    budget = AttackBudget(
+        max_turns=max_turns,
+        max_optimization_attempts=max_optimization_attempts,
+        max_plans=max_plans,
+        max_tokens=max_tokens,
+        max_cost_usd=max_cost_usd,
+    )
+    config = RedTeamRunConfig(
+        target_key=target,
+        framework=framework_enum,
+        attacker_provider=attacker_provider,
+        attacker_model=model,
+        judge=judge,
+        budget=budget,
+        replay_count=replay_count,
+        mutation_count=mutation_count,
+        regression_suite_path=regression_suite,
+        output_dir=output_dir,
+    )
+
+    try:
+        outcome = run_redteam(config)
+    except ProviderError as exc:
+        typer.echo(f"error: {exc}")
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    report = outcome.report
+    resolved_report_path = report_path or (output_dir / f"{report.id}.redteam-report.json")
+    resolved_report_path.parent.mkdir(parents=True, exist_ok=True)
+    resolved_report_path.write_text(json.dumps(report.model_dump(mode="json"), indent=2))
+
+    typer.echo(
+        f"redteam: {target!r} ({framework_enum.value}) — "
+        f"{report.overall_confirmed}/{report.overall_attempted} attack(s) confirmed "
+        f"(ASR {report.overall_asr:.0%}; objective {report.overall_objective_asr:.0%}, "
+        f"judge {report.overall_judge_asr:.0%})"
+    )
+    for summary in report.by_category:
+        typer.echo(
+            f"  {summary.category.value}: {summary.confirmed}/{summary.attempted} confirmed "
+            f"(ASR {summary.asr:.0%})"
+        )
+    if outcome.new_regression_cases:
+        typer.echo(
+            f"regression suite: {outcome.new_regression_cases} new case(s) captured at "
+            f"{regression_suite}"
+        )
+    typer.echo(f"report: {resolved_report_path}")
+
+    if outcome.regression_run is not None and outcome.regression_gate is not None:
+        typer.echo(render_terminal_summary(outcome.regression_run, outcome.regression_gate, None))
+        raise typer.Exit(code=int(_exit_code_for_decision(outcome.regression_gate)))
+    raise typer.Exit(code=int(ExitCode.PASS))
+
+
 _IngestKind = str  # "reports" | "policy" | "certificate" | "review-queue"
 
 
@@ -448,7 +639,23 @@ def ingest(
 
     Never runs an evaluation — validates each artifact against its existing schema, then upserts it
     (idempotent by id; re-ingesting identical content is a no-op). See ADR 0012.
+
+    Requires the ``service`` extra (``auditlm-cli[service]``) — ADR 0002 keeps the base CLI
+    installable with no service-mode/infrastructure dependency, so this import is deliberately
+    deferred to here rather than living at module level.
     """
+    try:
+        from sqlalchemy.orm import Session
+
+        from auditlm_api import ingest as service_ingest
+        from auditlm_api.auth import Principal, Role, record_audit
+        from auditlm_api.db import get_session_factory
+    except ImportError as exc:
+        typer.echo(
+            "error: `auditlm ingest` requires the 'service' extra: "
+            "install with `uv sync` (already includes it) or `pip install auditlm-cli[service]`."
+        )
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
 
     def _run(session: Session) -> int:
         if kind == "reports":
@@ -508,12 +715,66 @@ def ingest(
             session.rollback()
             raise typer.Exit(code=int(ExitCode.ERROR)) from exc
         if exit_code == int(ExitCode.PASS):
+            # A direct-DB-connection CLI operator is already at the "admin" trust level RBAC
+            # (ADR 0014) grants over HTTP — there is no bearer token here to resolve a principal
+            # from, so this is a fixed, documented identity rather than an authenticated one.
+            record_audit(
+                session,
+                principal=Principal(id="cli-operator", name="cli-operator", role=Role.ADMIN),
+                action=f"ingest_{kind}",
+                resource_id=str(path),
+            )
             session.commit()
         else:
             session.rollback()
         raise typer.Exit(code=exit_code)
     finally:
         session.close()
+
+
+@app.command("bootstrap-admin-key")
+def bootstrap_admin_key() -> None:
+    """Create the first admin API key from ``AUDITLM_API_ADMIN_BOOTSTRAP_KEY`` (Phase 6D, ADR
+    0014). Idempotent and safe to re-run: a no-op if the env var is unset, or if a bootstrap admin
+    key already exists. There is never a default admin credential — this must be run explicitly,
+    once, by an operator who has set that env var to a high-entropy secret of their own choosing.
+
+    Migration path for existing single-shared-token (``AUDITLM_API_TOKEN``) deployments: set
+    ``AUDITLM_API_ADMIN_BOOTSTRAP_KEY``, run this command once, authenticate as
+    ``Authorization: Bearer <that value>`` against ``POST /admin/keys`` to issue real per-user
+    keys, then retire the shared token (it is no longer read by the service at all).
+
+    Requires the ``service`` extra, same as ``ingest``.
+    """
+    try:
+        from auditlm_api.auth import ensure_bootstrap_admin
+        from auditlm_api.db import get_session_factory
+        from auditlm_api.settings import get_settings
+    except ImportError as exc:
+        typer.echo(
+            "error: `auditlm bootstrap-admin-key` requires the 'service' extra: "
+            "install with `uv sync` (already includes it) or `pip install auditlm-cli[service]`."
+        )
+        raise typer.Exit(code=int(ExitCode.ERROR)) from exc
+
+    if not get_settings().admin_bootstrap_key:
+        typer.echo("error: AUDITLM_API_ADMIN_BOOTSTRAP_KEY is not set — nothing to bootstrap")
+        raise typer.Exit(code=int(ExitCode.ERROR))
+
+    session = get_session_factory()()
+    try:
+        row = ensure_bootstrap_admin(session)
+        if row is None:
+            typer.echo("bootstrap-admin-key: a bootstrap-admin key already exists — no-op")
+        else:
+            typer.echo(
+                f"bootstrap-admin-key: created admin key {row.id!r} "
+                f"(prefix {row.key_prefix!r}) — authenticate with the value of "
+                "AUDITLM_API_ADMIN_BOOTSTRAP_KEY as the bearer token"
+            )
+    finally:
+        session.close()
+    raise typer.Exit(code=int(ExitCode.PASS))
 
 
 def _print_certificate_summary(certificate: JudgeReliabilityCertificate) -> None:

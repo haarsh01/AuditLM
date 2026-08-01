@@ -19,6 +19,13 @@ entries (now typed ``RuleOutcome``s: ``family``/``applicable``/``reason`` alongs
 per the Phase 5 task's forward-compat requirement — a later dashboard can render a diff view and an
 "evidence sufficiency" panel with zero server-side reshaping. A reader built against 1.1.0 safely
 ignores the new top-level key and the new per-outcome fields.
+
+1.3.0 (Phase 6C) adds one additive per-case key, ``cases[].artifact_refs`` (``dict[str,
+ArtifactRef] | None`` — see ``auditlm_reporting.schema.ReportCase``, ADR 0003/0013): when a
+service-mode producer captures raw case content (explicit opt-in, ADR 0006/0008), it stores the
+content via an ``ArtifactStore`` and records the resulting refs here rather than inlining content.
+``run_suite`` itself still never populates this key (unchanged, ADR 0006 default-off); a reader
+built against 1.2.0 safely ignores it.
 """
 
 from __future__ import annotations
@@ -34,7 +41,7 @@ from auditlm_core.schemas.entities import EvalRun, GateDecision
 from auditlm_core.schemas.enums import RunStatus
 from auditlm_core.schemas.ids import ApplicationVersionId, EvaluationSuiteId, ProjectId, RunId
 
-REPORT_SCHEMA_VERSION = "1.2.0"
+REPORT_SCHEMA_VERSION = "1.3.0"
 
 
 def build_report_document(

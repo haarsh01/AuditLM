@@ -8,13 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from auditlm_api.auth import require_token_for_reads
+from auditlm_api.auth import Permission, require_permission
 from auditlm_api.db import get_db
 from auditlm_api.models import CertificateRow
 from auditlm_api.schemas import CertificateSummary
 from auditlm_core.schemas.judge import JudgeReliabilityCertificate
 
-router = APIRouter(tags=["judges"], dependencies=[Depends(require_token_for_reads)])
+router = APIRouter(tags=["judges"], dependencies=[Depends(require_permission(Permission.READ))])
 
 
 @router.get("/judges/certificates", response_model=list[CertificateSummary])

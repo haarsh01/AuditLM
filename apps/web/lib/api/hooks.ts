@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
+import type { ApiKeyCreateInput, TriggerRunInput } from "@/lib/api/types";
 import type { HumanAnnotation } from "@/lib/types";
 
 export const queryKeys = {
@@ -15,6 +16,9 @@ export const queryKeys = {
   reviewQueue: ["review-queue"] as const,
   policies: ["policies"] as const,
   policy: (id: string) => ["policies", id] as const,
+  runRequests: ["run-requests"] as const,
+  me: (apiKey: string | null) => ["me", apiKey] as const,
+  apiKeys: ["admin", "keys"] as const,
 };
 
 export function useRuns() {
@@ -86,5 +90,56 @@ export function useSubmitAnnotation() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.reviewQueue });
     },
+  });
+}
+
+/** ADR 0013 — polls while any request is in flight so the "in progress" list on the runs screen
+ * stays live without a manual refresh; harmless (just a network no-op) once everything settles. */
+export function useRunRequests() {
+  return useQuery({
+    queryKey: queryKeys.runRequests,
+    queryFn: api.getRunRequests,
+    refetchInterval: 2000,
+  });
+}
+
+export function useTriggerRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TriggerRunInput) => api.triggerRun(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.runRequests });
+      queryClient.invalidateQueries({ queryKey: queryKeys.runs });
+    },
+  });
+}
+
+/** ADR 0014 — `apiKey` is part of the query key so signing in/out (a different stored key)
+ * always refetches rather than serving a stale principal from cache. */
+export function useMe(apiKey: string | null) {
+  return useQuery({
+    queryKey: queryKeys.me(apiKey),
+    queryFn: api.getMe,
+    retry: false,
+  });
+}
+
+export function useApiKeys() {
+  return useQuery({ queryKey: queryKeys.apiKeys, queryFn: api.getApiKeys });
+}
+
+export function useCreateApiKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: ApiKeyCreateInput) => api.createApiKey(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys }),
+  });
+}
+
+export function useRevokeApiKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.revokeApiKey(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.apiKeys }),
   });
 }

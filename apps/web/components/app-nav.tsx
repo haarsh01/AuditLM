@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { KeyEntry } from "@/components/key-entry";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
   { href: "/runs", label: "Runs" },
@@ -14,6 +16,8 @@ const LINKS = [
 
 export function AppNav() {
   const pathname = usePathname();
+  const { hasRole } = useAuth();
+  const links = hasRole("admin") ? [...LINKS, { href: "/admin/keys", label: "Admin" }] : LINKS;
   return (
     <header className="border-b border-border">
       <div className="mx-auto flex h-12 max-w-6xl items-center gap-6 px-4">
@@ -21,7 +25,7 @@ export function AppNav() {
           AuditLM
         </Link>
         <nav aria-label="Primary" className="flex items-center gap-1">
-          {LINKS.map((link) => {
+          {links.map((link) => {
             const active = pathname?.startsWith(link.href);
             return (
               <Link
@@ -40,7 +44,8 @@ export function AppNav() {
             );
           })}
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-4">
+          <KeyEntry />
           <ThemeToggle />
         </div>
       </div>

@@ -1,6 +1,9 @@
-"""AuditLM service backend (Phase 6B, ADR 0012). Serves the frozen ``apps/web/lib/api/`` contract
-from PostgreSQL. No evaluation logic here — this process only ingests and serves already-produced
-reports; see ``auditlm ingest``.
+"""AuditLM service backend (Phase 6B/6C/6D, ADR 0012/0013/0014). Serves the frozen
+``apps/web/lib/api/`` contract from PostgreSQL. Ingests already-produced reports
+(``auditlm ingest``) and, as of Phase 6C, can also execute one server-side via the async worker
+(``POST /runs``) — but this process itself never runs an evaluation; it only enqueues. As of Phase
+6D, every route is guarded by per-principal API-key RBAC (``auth.require_permission``) rather than
+a single shared token.
 """
 
 from __future__ import annotations
@@ -8,12 +11,22 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from auditlm_api.routers import judges, policies, review_queue, runs
+from auditlm_api.routers import (
+    admin_keys,
+    judges,
+    me,
+    policies,
+    redteam,
+    review_queue,
+    run_requests,
+    runs,
+)
 from auditlm_api.settings import get_settings
 
 app = FastAPI(
     title="AuditLM API",
-    description="Persistence and read API for AuditLM run reports (Phase 6B).",
+    description="Persistence, read API, and service-mode run triggering for AuditLM "
+    "(Phase 6B/6C/6D).",
     version="0.1.0",
 )
 
@@ -22,7 +35,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -30,6 +43,10 @@ app.include_router(runs.router)
 app.include_router(judges.router)
 app.include_router(review_queue.router)
 app.include_router(policies.router)
+app.include_router(run_requests.router)
+app.include_router(me.router)
+app.include_router(admin_keys.router)
+app.include_router(redteam.router)
 
 
 @app.get("/health")

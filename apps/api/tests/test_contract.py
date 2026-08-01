@@ -17,6 +17,7 @@ from auditlm_api import ingest as service_ingest
 from auditlm_core.policy.dsl import load_policy
 from auditlm_core.schemas.entities import HumanAnnotation
 from auditlm_core.schemas.judge import JudgeReliabilityCertificate
+from auditlm_reporting.schema import ReportCase
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = REPO_ROOT / "apps" / "web" / "fixtures"
@@ -68,7 +69,12 @@ class TestRunsContract:
         assert body["run"]["id"] == document["run"]["id"]
         assert body["gate"]["decision"] == document["gate"]["decision"]
         assert len(body["cases"]) == len(document["cases"])
-        assert body["cases"] == document["cases"]
+        # Compare through the schema on both sides, not raw dicts: the fixture predates the
+        # additive `artifact_refs` field (ADR 0013), which the response now round-trips as
+        # `null` — semantically identical, structurally a new key the raw fixture never had.
+        assert [ReportCase.model_validate(c) for c in body["cases"]] == [
+            ReportCase.model_validate(c) for c in document["cases"]
+        ]
 
     def test_get_run_not_found_is_404(self, client: TestClient) -> None:
         response = client.get("/runs/does-not-exist")
@@ -180,7 +186,13 @@ class TestReviewQueueContract:
         self, client: TestClient, db_session: Session
     ) -> None:
         self._ingest_queue(db_session)
-        response = client.post("/review-queue/case_001", json={"label": "pass", "reviewer": "x"})
+        # `client` sends a valid operator bearer token by default (conftest.py) — blank it
+        # explicitly here to simulate a real request with no credential at all.
+        response = client.post(
+            "/review-queue/case_001",
+            json={"label": "pass", "reviewer": "x"},
+            headers={"Authorization": ""},
+        )
         assert response.status_code == 401
 
     def test_submit_annotation_with_wrong_token_is_401(
